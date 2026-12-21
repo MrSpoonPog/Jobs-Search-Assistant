@@ -98,6 +98,7 @@ supabaseAnonKey: "sb_publishable_...",      // the PUBLIC key
 coffeeUrl: "https://ko-fi.com/yourname",
 monthlyUrl: "https://ko-fi.com/yourname/tiers",
 contactEmail: "you@your-domain.co.uk",
+makerName: "Your first name",          // signs the "Why I made this" note
 ```
 
 **`config.json`**, the `subscribers` block (used by the daily emails):
@@ -204,7 +205,7 @@ You collect personal data, so:
 
 - **Privacy notice:** `docs/privacy.html` is done. Add your contact email in
   `docs/config.js` so it shows.
-- **Consent:** the tick box and the confirmation email (double opt-in) do this.
+- **Consent:** the sentence next to the button says what people get, and the confirmation email (double opt-in) proves they asked for it.
 - **Unsubscribe in every email:** done, and it deletes the data.
 - **ICO fee:** people who process personal data may have to pay the ICO a
   small yearly fee. Do the 2-minute self-assessment at ico.org.uk to check.
@@ -214,10 +215,11 @@ You collect personal data, so:
 | File | What it is |
 |---|---|
 | `docs/index.html` | The sign-up page |
+| `docs/sample-email.html` | The example email shown on the sign-up page. Make it again with `python subscribers.py --preview docs/sample-email.html` |
 | `docs/confirm.html` | Page the confirmation link opens |
 | `docs/unsubscribe.html` | Page the unsubscribe link opens |
 | `docs/privacy.html` | Privacy notice |
-| `docs/style.css` | The Teal Slate theme. All colours are at the top |
+| `docs/style.css` | The theme: Teal Slate background, Forest Green type. All colours are at the top |
 | `docs/fonts/` | Source Sans 3 and JetBrains Mono, hosted here |
 | `docs/config.js` | Public settings for the pages |
 | `supabase/schema.sql` | Database tables and functions. Run once |

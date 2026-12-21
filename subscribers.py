@@ -401,72 +401,69 @@ def pick_jobs(found, prefs, already, limit, min_score):
 # email
 # ----------------------------------------------------------------------------
 
-# Teal Slate colours, exactly as in docs/style.css
-C = {"bg": "#1a2023", "card": "#222b2f", "hover": "#30393d", "line": "#3c4144",
-     "text": "#ebe5d1", "muted": "#95a2a4", "accent": "#2ccab7", "head": "#8fc8be"}
+# Same colours as docs/style.css: Teal Slate background, Forest Green type.
+C = {"bg": "#1a2023", "head": "#6bbf7a", "text": "#a9d9b5", "strong": "#c4f2d0",
+     "muted": "#6a8f74", "link": "#89f6c4", "rule": "#3f5446", "btn": "#6bbf7a",
+     "btn_ink": "#121a16", "btn_edge": "#2e7d32", "lime": "#cddc39"}
 F = "'Source Sans 3','Segoe UI',Arial,sans-serif"
 M = "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace"
 
 
 def render(jobs, prefs, manage_url, st):
-    hi = f"Hey {escape(prefs['first_name'])}" if prefs["first_name"] else "Hey"
+    """The job email. Links are underlined, the only filled shape is none:
+    each job title IS the link, so nothing looks clickable that is not."""
+    hi = f"Hi {escape(prefs['first_name'])}" if prefs["first_name"] else "Hi"
     what = escape(", ".join(prefs["wants"]))
     where = escape(prefs["location"] or "anywhere in the UK")
     if prefs["remote"]:
-        where += " + remote"
+        where += " and remote"
     site = escape(st["site_url"].rstrip("/"), quote=True)
+    link = f"color:{C['link']};text-decoration:underline"
 
     rows = []
     for j in jobs:
         posted = parse_date(j.get("posted"))
-        age = ("today" if (NOW - posted).days == 0 else f"{(NOW - posted).days}d ago") if posted else ""
+        days = (NOW - posted).days if posted else None
+        age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
         meta = " · ".join(escape(x) for x in (j["company"], j["location"], age) if x)
-        chips = "".join(
-            f'<span style="display:inline-block;margin:0 6px 6px 0;padding:3px 10px;border-radius:8px;'
-            f'background:{C["hover"]};color:{C["head"]};font:12.5px {M}">{escape(w)}</span>'
-            for w in j["why"][:4])
+        new = (f'<span style="font:700 12px {M};color:{C["lime"]};letter-spacing:.06em">NEW</span>&nbsp; '
+               if days is not None and days <= 2 else "")
+        why = escape(" · ".join(w for w in j["why"][:4] if w != "new"))
         url = escape(j["url"], quote=True)
         rows.append(f"""
-<tr><td style="padding:18px 0;border-bottom:1px solid {C['line']}">
-  <a href="{url}" style="font:900 21px/1.3 {F};color:{C['head']};text-decoration:none">{escape(j['title'])}</a>
-  <div style="font:17px/1.5 {F};color:{C['text']};margin:4px 0 10px">{meta}</div>
-  <div>{chips}</div>
-  <a href="{url}" style="display:inline-block;margin-top:6px;padding:9px 18px;border-radius:8px;
-     background:{C['accent']};color:{C['bg']};font:700 14px {M};text-decoration:none">View job</a>
+<tr><td style="padding:20px 0;border-top:1px solid {C['rule']}">
+  <div style="font:400 15px/1.5 {F};color:{C['muted']};margin-bottom:4px">{new}{why}</div>
+  <a href="{url}" style="font:700 21px/1.3 {F};{link}">{escape(j['title'])}</a>
+  <div style="font:17px/1.5 {F};color:{C['text']};margin-top:4px">{meta}</div>
 </td></tr>""")
 
     support = ""
-    links = [(st["coffee_url"], "Buy me a coffee"), (st["monthly_url"], "£1 a month")]
-    links = [(escape(u, quote=True), t) for u, t in links if u]
+    links = [(st["coffee_url"], "buy me a coffee"), (st["monthly_url"], "give £1 a month")]
+    links = [f'<a href="{escape(u, quote=True)}" style="{link}">{t}</a>' for u, t in links if u]
     if links:
-        btns = " ".join(
-            f'<a href="{u}" style="display:inline-block;margin:10px 6px 0 0;padding:8px 16px;border-radius:8px;'
-            f'border:1px solid {C["line"]};color:{C["accent"]};font:700 14px {M};text-decoration:none">{t}</a>'
-            for u, t in links)
         support = f"""
-  <div style="margin-top:24px;padding:18px;border:1px solid {C['line']};border-radius:8px;font:17px/1.5 {F};color:{C['text']}">
-    One person runs this for free. If it helps you, a coffee keeps it going. It is optional.
-    <div>{btns}</div>
-  </div>"""
+  <p style="font:17px/1.6 {F};color:{C['text']};margin:28px 0 0;padding-top:20px;border-top:1px solid {C['rule']}">
+    One person runs this for free. If it helps you, you can {' or '.join(links)}. It is optional.
+  </p>"""
 
     n = len(jobs)
     return f"""<!doctype html>
-<html><head><meta name="color-scheme" content="dark light"><meta name="supported-color-schemes" content="dark light"></head>
+<html><head><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head>
 <body style="margin:0;padding:0;background:{C['bg']}">
-<div style="padding:28px 14px;background:{C['bg']}">
-<div style="max-width:600px;margin:0 auto;background:{C['card']};border:1px solid {C['line']};border-radius:8px;padding:30px 26px">
-  <div style="font:700 12.5px {M};letter-spacing:.08em;text-transform:uppercase;color:{C['muted']}">{escape(st['brand_name'])}</div>
-  <div style="font:900 28px/1.2 {F};color:{C['head']};margin:12px 0 6px">{hi}, {n} job{'s' if n != 1 else ''} for you</div>
-  <div style="font:14px/1.5 {M};color:{C['muted']}">{what} · {where}</div>
-  <table role="presentation" style="width:100%;border-collapse:collapse;margin-top:8px">{''.join(rows)}</table>
-  <div style="font:17px/1.5 {F};color:{C['muted']};margin-top:18px">
-    Best fits first. Apply early, because many employers read applications as they arrive.
-  </div>{support}
-</div>
-<div style="max-width:600px;margin:18px auto 0;font:12.5px/1.6 {M};color:{C['muted']};text-align:center">
-  You get this because you signed up at <a href="{site}/" style="color:{C['muted']}">{escape(st['brand_name'])}</a>.<br>
-  <a href="{site}/" style="color:{C['muted']}">Change what you get</a> ·
-  <a href="{escape(manage_url, quote=True)}" style="color:{C['muted']}">Unsubscribe and delete my details</a>
+<div style="padding:28px 18px;background:{C['bg']}">
+<div style="max-width:600px;margin:0 auto">
+  <div style="font:700 13px {M};color:{C['muted']}">{escape(st['brand_name'])}</div>
+  <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} new job{'s' if n != 1 else ''} for you</h1>
+  <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. Best matches first.</p>
+  <table role="presentation" style="width:100%;border-collapse:collapse">{''.join(rows)}</table>
+  <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
+    Apply early. Many employers read applications as they arrive.
+  </p>{support}
+  <p style="font:15px/1.7 {F};color:{C['muted']};margin:28px 0 0">
+    You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.<br>
+    <a href="{site}/" style="color:{C['text']};text-decoration:underline">Change what you get</a> ·
+    <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
+  </p>
 </div>
 </div>
 </body></html>"""
@@ -517,13 +514,13 @@ def preview(path, st):
                          "frequency": "twice_weekly"})
     day = timedelta(days=1)
     jobs = [
-        {"title": "Junior Data Analyst", "company": "Northern Rail Analytics", "location": "Manchester",
+        {"title": "Junior Data Analyst", "company": "Millbrook Analytics", "location": "Manchester",
          "posted": (NOW - day * 0).isoformat(), "url": "https://example.com/1",
          "why": ["title match", "junior", "£26,000-£30,000", "new"]},
-        {"title": "Graduate Developer (Python)", "company": "Brightside Software", "location": "Salford",
+        {"title": "Graduate Developer (Python)", "company": "Larkfield Software", "location": "Salford",
          "posted": (NOW - day * 2).isoformat(), "url": "https://example.com/2",
          "why": ["close title match", "mentions Python, SQL", "new"]},
-        {"title": "Data Analyst - Remote", "company": "Kindred Health", "location": "UK (remote)",
+        {"title": "Data Analyst - Remote", "company": "Hollin Health", "location": "UK (remote)",
          "posted": (NOW - day * 5).isoformat(), "url": "https://example.com/3",
          "why": ["title match", "remote", "£28,000"]},
     ]

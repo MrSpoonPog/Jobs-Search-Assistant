@@ -3,171 +3,180 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Job Search Assistant - jobs that fit you, sent to your inbox</title>
-  <meta name="description" content="Tell us what you do and what you want. We check the UK job boards and email you the roles that fit. Free.">
+  <title>Job Search Assistant - job ads that fit you, by email</title>
+  <meta name="description" content="Tell me what job you want and where. I check Reed and Adzuna every morning and email you only the good matches. Free, no ads, no recruiters.">
   <meta name="theme-color" content="#1a2023">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%2330393d'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%232ccab7'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="wrap">
     <header class="top">
       <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Job Search Assistant</span></a>
-      <a class="top-link" href="privacy.html">Privacy</a>
+      <nav aria-label="Page">
+        <a href="#sample" class="wide-only">See an example</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
     </header>
 
-    <section class="hero">
-      <span class="eyebrow">Free UK job alerts</span>
-      <h1>Jobs that fit you, sent to your inbox.</h1>
-      <p class="lede">Tell us what you want and where. We check <strong>Reed and Adzuna</strong> every day and email you <strong>only the good fits</strong>. It is free, and you can leave with one click.</p>
-
-      <ol class="steps">
-        <li><strong>You tell us</strong>The jobs you want, and where.</li>
-        <li><strong>We search</strong>Reed and Adzuna, every morning.</li>
-        <li><strong>You read</strong>A short email of the best fits.</li>
-      </ol>
-    </section>
-
     <main>
-      <div class="card" id="form-card">
+      <div class="intro">
+        <h1>Get the job ads that fit you. Skip the rest.</h1>
+        <p class="lede">Tell me the job you want and where. Every morning I check <strong>Reed and Adzuna</strong> and email you only the good matches. Free, with no ads and no recruiters.</p>
+      </div>
+
+      <div class="signup" id="signup-area">
         <form id="signup" novalidate>
-          <fieldset>
-            <legend>About you</legend>
-            <div class="row">
-              <div class="field">
-                <label for="first_name">First name <span class="hint">(optional)</span></label>
-                <input id="first_name" name="first_name" type="text" maxlength="40" autocomplete="given-name" placeholder="Sam">
-              </div>
-              <div class="field">
-                <label for="email">Email</label>
-                <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="sam@example.com">
-              </div>
+          <div class="field">
+            <label for="email">Your email</label>
+            <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com">
+          </div>
+          <div class="field">
+            <label for="wants">Job you want <span class="hint">(up to 3, with commas)</span></label>
+            <input id="wants" name="wants" type="text" maxlength="200" required placeholder="data analyst, IT support">
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="location">Where <span class="hint">(town or postcode)</span></label>
+              <input id="location" name="location" type="text" maxlength="60" autocomplete="address-level2" placeholder="Manchester">
             </div>
-            <div class="row">
+            <div class="field">
+              <label for="radius">Travel up to</label>
+              <select id="radius" name="radius">
+                <option value="5">5 miles</option>
+                <option value="10" selected>10 miles</option>
+                <option value="20">20 miles</option>
+                <option value="35">35 miles</option>
+                <option value="50">50 miles</option>
+              </select>
+            </div>
+          </div>
+
+          <details class="more">
+            <summary><span class="sum">Make it more precise</span> <span class="hint">(optional)</span></summary>
+            <div class="inner">
+              <div class="row">
+                <div class="field">
+                  <label for="first_name">First name</label>
+                  <input id="first_name" name="first_name" type="text" maxlength="40" autocomplete="given-name" placeholder="Sam">
+                </div>
+                <div class="field">
+                  <label for="level">Level</label>
+                  <select id="level" name="level">
+                    <option value="any">Any level</option>
+                    <option value="intern">Internship or placement</option>
+                    <option value="entry">Graduate or entry level</option>
+                    <option value="junior">Junior</option>
+                    <option value="mid">Mid level</option>
+                    <option value="senior">Senior</option>
+                  </select>
+                </div>
+              </div>
               <div class="field">
-                <label for="situation">What do you do now?</label>
+                <label for="situation">What you do now</label>
                 <select id="situation" name="situation">
+                  <option value="other" selected>Prefer not to say</option>
                   <option value="student">Student</option>
                   <option value="graduate">Recent graduate</option>
-                  <option value="working" selected>Working</option>
+                  <option value="working">Working</option>
                   <option value="between">Between jobs</option>
                   <option value="career_change">Changing career</option>
-                  <option value="other">Something else</option>
                 </select>
               </div>
               <div class="field">
-                <label for="level">Level you want</label>
-                <select id="level" name="level">
-                  <option value="any">Any level</option>
-                  <option value="intern">Internship or placement</option>
-                  <option value="entry">Graduate or entry level</option>
-                  <option value="junior">Junior</option>
-                  <option value="mid">Mid level</option>
-                  <option value="senior">Senior</option>
-                </select>
-              </div>
-            </div>
-            <div class="field">
-              <label for="skills">Skills or tools you know <span class="hint">(optional, helps us rank)</span></label>
-              <input id="skills" name="skills" type="text" maxlength="200" placeholder="Excel, Python, customer service, CSCS card">
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>What you want</legend>
-            <div class="field">
-              <label for="wants">Job titles you want <span class="hint">(up to 3, use commas)</span></label>
-              <input id="wants" name="wants" type="text" maxlength="200" required placeholder="data analyst, junior developer, IT support">
-            </div>
-            <div class="field">
-              <span class="label" id="types-label">Job type</span>
-              <div class="chips" role="group" aria-labelledby="types-label">
-                <label class="chip"><input type="checkbox" name="job_types" value="full_time" checked><span>Full-time</span></label>
-                <label class="chip"><input type="checkbox" name="job_types" value="part_time"><span>Part-time</span></label>
-                <label class="chip"><input type="checkbox" name="job_types" value="permanent"><span>Permanent</span></label>
-                <label class="chip"><input type="checkbox" name="job_types" value="contract"><span>Contract</span></label>
-                <label class="chip"><input type="checkbox" name="job_types" value="temp"><span>Temporary</span></label>
-              </div>
-            </div>
-            <div class="field">
-              <label for="min_salary">Lowest salary you want, per year <span class="hint">(optional)</span></label>
-              <input id="min_salary" name="min_salary" type="number" min="0" max="500000" step="1000" inputmode="numeric" placeholder="£25000">
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>Where</legend>
-            <div class="row">
-              <div class="field">
-                <label for="location">Town, city or postcode</label>
-                <input id="location" name="location" type="text" maxlength="60" autocomplete="address-level2" placeholder="Manchester">
+                <label for="skills">Skills or tools <span class="hint">(they move matching ads up)</span></label>
+                <input id="skills" name="skills" type="text" maxlength="200" placeholder="Excel, Python, customer service">
               </div>
               <div class="field">
-                <label for="radius">How far you will travel</label>
-                <select id="radius" name="radius">
-                  <option value="5">Up to 5 miles</option>
-                  <option value="10" selected>Up to 10 miles</option>
-                  <option value="20">Up to 20 miles</option>
-                  <option value="35">Up to 35 miles</option>
-                  <option value="50">Up to 50 miles</option>
-                </select>
+                <label for="min_salary">Lowest salary, per year</label>
+                <input id="min_salary" name="min_salary" type="number" min="0" max="500000" step="1000" inputmode="numeric" placeholder="25000">
               </div>
+              <fieldset class="field options-group">
+                <legend class="label">Job type</legend>
+                <div class="options">
+                  <label class="opt"><input type="checkbox" name="job_types" value="full_time" checked><span class="box"></span><span class="txt">Full-time</span></label>
+                  <label class="opt"><input type="checkbox" name="job_types" value="part_time"><span class="box"></span><span class="txt">Part-time</span></label>
+                  <label class="opt"><input type="checkbox" name="job_types" value="permanent"><span class="box"></span><span class="txt">Permanent</span></label>
+                  <label class="opt"><input type="checkbox" name="job_types" value="contract"><span class="box"></span><span class="txt">Contract</span></label>
+                  <label class="opt"><input type="checkbox" name="job_types" value="temp"><span class="box"></span><span class="txt">Temporary</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="field options-group">
+                <legend class="label">Remote work</legend>
+                <div class="options">
+                  <label class="opt"><input type="checkbox" name="remote" id="remote"><span class="box"></span><span class="txt">Also show remote jobs in the UK</span></label>
+                </div>
+              </fieldset>
+              <fieldset class="field options-group">
+                <legend class="label">How often</legend>
+                <div class="options">
+                  <label class="opt"><input type="radio" name="frequency" value="daily"><span class="box"></span><span class="txt">Every weekday</span></label>
+                  <label class="opt"><input type="radio" name="frequency" value="twice_weekly" checked><span class="box"></span><span class="txt">Mondays and Thursdays</span></label>
+                  <label class="opt"><input type="radio" name="frequency" value="weekly"><span class="box"></span><span class="txt">Mondays only</span></label>
+                </div>
+              </fieldset>
             </div>
-            <div class="field">
-              <label class="check"><input type="checkbox" name="remote" id="remote"> Show me remote jobs in the UK too</label>
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>How often</legend>
-            <div class="chips" role="radiogroup" aria-label="How often">
-              <label class="chip"><input type="radio" name="frequency" value="daily"><span>Every weekday</span></label>
-              <label class="chip"><input type="radio" name="frequency" value="twice_weekly" checked><span>Twice a week</span></label>
-              <label class="chip"><input type="radio" name="frequency" value="weekly"><span>Once a week</span></label>
-            </div>
-            <p class="small">We only email when we find something new. No jobs, no email.</p>
-          </fieldset>
+          </details>
 
           <div class="hp" aria-hidden="true">
             <label for="website">Leave this empty</label>
             <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
           </div>
 
-          <div class="actions">
-            <label class="check">
-              <input type="checkbox" id="consent" required>
-              <span>Email me job alerts. I can unsubscribe with one click in any email, and that deletes my details. <a href="privacy.html">Privacy notice</a>.</span>
-            </label>
-            <div style="margin-top:20px">
-              <button class="btn block" type="submit" id="submit">Send me jobs</button>
-            </div>
-            <div class="notice error" id="error" role="alert"></div>
-            <div class="notice warn" id="preview" role="status"></div>
+          <div class="submit-row">
+            <button class="btn" type="submit" id="submit">Send me jobs</button>
+            <p class="fine">I send a confirmation email first. Every email has a one-click unsubscribe, which also deletes your details.</p>
           </div>
+          <div class="notice error" id="error" role="alert"></div>
+          <div class="notice warn" id="preview" role="status"></div>
         </form>
 
-        <div class="done" id="done" hidden>
-          <div class="mark">Almost done</div>
+        <div class="done" id="done" hidden tabindex="-1">
           <h2>Check your inbox</h2>
-          <p>We sent you a link. <strong>Tap it to confirm</strong>, and then you are in.</p>
-          <p class="small">It can take a minute. If you cannot find it, look in spam or promotions.</p>
+          <p>I sent you a link. <strong>Tap it to confirm</strong>, and your first email comes with the next morning run.</p>
+          <p class="fine">Nothing after a few minutes? Look in spam or promotions.</p>
         </div>
       </div>
 
-      <aside class="card support" data-support>
-        <div>
-          <h3>Free for everyone</h3>
-          <p>One person runs this. If it helps you, a coffee or £1 a month keeps it going. <strong>It is optional.</strong> Everyone gets the same emails.</p>
+      <section id="sample" aria-labelledby="sample-h">
+        <h2 id="sample-h">What lands in your inbox</h2>
+        <p>One short email with the best matches first. Each job says why it made the list.</p>
+        <div class="sample-frame">
+          <div class="sample-bar"><span>3 new data analyst jobs near Manchester</span><span>Mon 07:47</span></div>
+          <iframe src="sample-email.html" title="Example job email" loading="lazy" sandbox="allow-same-origin" id="sample-frame"></iframe>
         </div>
+        <p class="caption">An example. The jobs and companies in it are made up.</p>
+      </section>
+
+      <section aria-labelledby="diff-h">
+        <h2 id="diff-h">What makes it different</h2>
+        <ul class="points">
+          <li><strong>Only real matches</strong>The job title has to match what you asked for, at your level, near you.</li>
+          <li><strong>Never the same job twice</strong>Once you see an ad, it does not come back, even if a site posts it again.</li>
+          <li><strong>No new jobs, no email</strong>A quiet week means a quiet inbox.</li>
+          <li><strong>Your data stays small</strong>I keep only what the search needs. Unsubscribing deletes all of it.</li>
+        </ul>
+      </section>
+
+      <section class="note" aria-labelledby="note-h">
+        <h2 id="note-h">Why I made this</h2>
+        <p>I built a small bot to find my own internship, because job sites kept sending me ads that did not fit. It worked, so I opened it up for anyone who wants it.</p>
+        <p class="sign">- <span data-maker>the maker</span></p>
+      </section>
+
+      <section class="support" data-support aria-labelledby="support-h">
+        <h2 id="support-h">Free for everyone</h2>
+        <p>One person runs this. If it helps you, you can buy me a coffee or give £1 a month. It is optional, and everyone gets the same emails.</p>
         <div class="buttons">
-          <a class="btn" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
-          <a class="btn ghost" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">£1 a month</a>
+          <a class="btn alt" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
+          <a class="btn alt" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">Give £1 a month</a>
         </div>
-      </aside>
+      </section>
     </main>
 
     <footer>
-      <span data-brand>Job Search Assistant</span> · Jobs from Reed and Adzuna · <a href="privacy.html">Privacy</a>
+      <span data-brand>Job Search Assistant</span> · Job ads from Reed and Adzuna · <a href="privacy.html">Privacy</a>
     </footer>
   </div>
 
@@ -180,9 +189,15 @@
     const err = document.getElementById("error");
     const preview = document.getElementById("preview");
 
+    // Size the sample email frame to its content, so it does not scroll inside.
+    const frame = document.getElementById("sample-frame");
+    frame.addEventListener("load", () => {
+      try { frame.style.height = frame.contentDocument.documentElement.scrollHeight + "px"; } catch (e) {}
+    });
+
     const MESSAGES = {
       invalid_email: "That email does not look right. Check it and try again.",
-      invalid_prefs: "Tell us at least one job title you want.",
+      invalid_prefs: "Tell me at least one job you want.",
       busy: "Lots of sign-ups right now. Try again in an hour.",
     };
 
@@ -205,7 +220,6 @@
       const email = f.email.value.trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showError(MESSAGES.invalid_email, f.email);
       if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
-      if (!document.getElementById("consent").checked) return showError("Tick the box to say you want the emails.");
 
       const salary = parseInt(f.min_salary.value, 10);
       const prefs = {
@@ -235,10 +249,11 @@
         const res = await JSA.rpc("subscribe", { p_email: email, p_prefs: prefs, p_website: f.website.value });
         if (!res.ok) throw new Error(res.error || "unknown");
         form.hidden = true;
-        document.getElementById("done").hidden = false;
-        document.getElementById("form-card").scrollIntoView({ block: "nearest" });
+        const done = document.getElementById("done");
+        done.hidden = false;
+        done.focus();
       } catch (ex) {
-        showError(MESSAGES[ex.message] || "Something went wrong on our side. Try again in a minute.");
+        showError(MESSAGES[ex.message] || "Something went wrong on my side. Try again in a minute.");
       } finally {
         btn.disabled = false;
         btn.textContent = "Send me jobs";

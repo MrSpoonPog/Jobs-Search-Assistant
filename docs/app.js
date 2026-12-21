@@ -18,6 +18,12 @@
     }
   });
 
+  // Sign the maker's note, or hide the signature line if no name is set.
+  document.querySelectorAll("[data-maker]").forEach((el) => {
+    if (cfg.makerName) el.textContent = cfg.makerName;
+    else if (el.closest(".sign")) el.closest(".sign").hidden = true;
+  });
+
   // Support buttons: hide each one that has no link, hide the card if both empty.
   document.querySelectorAll("[data-support]").forEach((card) => {
     let shown = 0;

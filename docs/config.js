@@ -16,4 +16,5 @@ window.JSA_CONFIG = {
   monthlyUrl: "",        // e.g. your Ko-fi membership link for £1 a month
 
   contactEmail: "",      // shown on the privacy page
+  makerName: "",         // your first name, signs the "Why I made this" note
 };

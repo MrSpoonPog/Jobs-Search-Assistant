@@ -6,44 +6,41 @@
   <title>Confirm - Job Search Assistant</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#1a2023">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%2330393d'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%232ccab7'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="wrap">
     <header class="top">
       <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Job Search Assistant</span></a>
-      <a class="top-link" href="privacy.html">Privacy</a>
+      <nav aria-label="Page"><a href="privacy.html">Privacy</a></nav>
     </header>
-    <main style="padding-top:40px">
-      <div class="card">
-        <div class="done" id="wait">
-          <div class="mark">Confirming</div>
-          <h2>One second…</h2>
-          <p>Confirming your email.</p>
-        </div>
-        <div class="done" id="ok" hidden>
-          <div class="mark">Confirmed</div>
-          <h2 id="ok-title">You are in</h2>
-          <p id="ok-text">Your first email comes with our next run, early in the morning (UK time). After that, we only email when we find something new.</p>
-        </div>
-        <div class="done" id="bad" hidden>
-          <div class="mark">Link expired</div>
-          <h2>That link did not work</h2>
-          <p>The link is more than 7 days old, or you used it already. Fill in the form again to get a new link.</p>
-          <p style="margin-top:20px"><a class="btn" href="./">Back to the form</a></p>
-        </div>
+    <main class="page">
+      <div id="wait">
+        <h1>One second…</h1>
+        <p>Confirming your email.</p>
       </div>
-      <aside class="card support" data-support>
-        <div>
-          <h3>Help keep it free</h3>
-          <p>If this helps you find a job, a coffee or £1 a month keeps it going. <strong>It is optional.</strong> Everyone gets the same emails.</p>
-        </div>
+      <div id="ok" hidden>
+        <h1 id="ok-title">You are in</h1>
+        <p id="ok-text">Your first email comes with my next run, early in the morning (UK time). After that, I only email when I find something new.</p>
+        <p><a href="./">Back to the home page</a></p>
+      </div>
+      <div id="bad" hidden>
+        <h1>That link did not work</h1>
+        <p>The link is more than 7 days old, or you used it already. Fill in the form again to get a new link.</p>
+        <a class="btn" href="./">Go to the form</a>
+      </div>
+      <div style="margin-top:48px">
+      <section class="support" data-support aria-labelledby="support-h">
+        <h2 id="support-h">Help keep it free</h2>
+        <p>If this helps you find a job, a coffee or £1 a month keeps it going. It is optional, and everyone gets the same emails.</p>
         <div class="buttons">
-          <a class="btn" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
-          <a class="btn ghost" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">£1 a month</a>
+          <a class="btn alt" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
+          <a class="btn alt" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">Give £1 a month</a>
         </div>
-      </aside>
+      </section>
+      </div>
     </main>
     <footer>
       <span data-brand>Job Search Assistant</span> · <a href="./">Home</a> · <a href="privacy.html">Privacy</a>
@@ -68,7 +65,7 @@
       const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
       if (res.first_name) document.getElementById("ok-title").textContent = "You are in, " + res.first_name;
       if (often) document.getElementById("ok-text").textContent =
-        "Your first email comes with our next run, early in the morning (UK time). After that, we check " + often + ". We only email when we find something new.";
+        "Your first email comes with my next run, early in the morning (UK time). After that, I check " + often + ". I only email when I find something new.";
       show("ok");
     } catch (e) { show("bad"); }
   })();

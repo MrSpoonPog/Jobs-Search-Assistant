@@ -158,27 +158,27 @@ as $$
 declare
   v_brand text := coalesce(private.setting('brand_name'), 'Job Search Assistant');
   v_link  text := rtrim(private.setting('site_url'), '/') || '/confirm.html?token=' || p_token;
-  v_hi    text := case when coalesce(p_first_name, '') = '' then 'Hey'
-                       else 'Hey ' || p_first_name end;
+  v_hi    text := case when coalesce(p_first_name, '') = '' then 'Hi'
+                       else 'Hi ' || p_first_name end;
   v_line  text := case when p_is_update
                        then 'Someone (we hope you) asked to change your job alert settings. Tap the button to use the new settings.'
-                       else 'Tap the button to confirm your email. After that, we send you jobs that fit what you told us.' end;
+                       else 'Tap the button to confirm your email. After that, I send you jobs that fit what you told me.' end;
   v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
   v_html  text;
   v_text  text;
 begin
   v_html := format($html$
 <!doctype html>
-<html><body style="margin:0;padding:0;background:#1a2023">
-<div style="padding:32px 16px;background:#1a2023">
-  <div style="max-width:560px;margin:0 auto;background:#222b2f;border:1px solid #3c4144;border-radius:8px;padding:32px">
-    <div style="font:700 12.5px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#95a2a4">%1$s</div>
-    <div style="font:900 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#8fc8be;margin:12px 0 10px">%2$s</div>
-    <div style="font:20px/1.55 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#ebe5d1">%3$s</div>
-    <a href="%4$s" style="display:inline-block;margin:24px 0 8px;padding:12px 22px;border-radius:8px;background:#2ccab7;color:#1a2023;font:700 16px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;text-decoration:none">%5$s</a>
-    <div style="font:16px/1.5 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#95a2a4;margin-top:22px">
-      The link works for 7 days. Did not ask for this? Ignore this email. Nothing happens, and we delete the details after 7 days.
-    </div>
+<html><head><meta name="color-scheme" content="dark"></head><body style="margin:0;padding:0;background:#1a2023">
+<div style="padding:32px 18px;background:#1a2023">
+  <div style="max-width:560px;margin:0 auto">
+    <div style="font:700 13px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#6a8f74">%1$s</div>
+    <h1 style="font:800 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6bbf7a;margin:14px 0 10px">%2$s</h1>
+    <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#a9d9b5;margin:0">%3$s</p>
+    <a href="%4$s" style="display:inline-block;margin:26px 0 10px;padding:15px 26px;border-radius:6px;background:#6bbf7a;border-bottom:4px solid #2e7d32;color:#121a16;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
+    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6a8f74;margin:22px 0 0">
+      The link works for 7 days. Did not ask for this? Ignore this email. Nothing happens, and the details are deleted after 7 days.
+    </p>
   </div>
 </div>
 </body></html>$html$,

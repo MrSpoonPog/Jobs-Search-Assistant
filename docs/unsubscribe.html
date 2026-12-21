@@ -6,34 +6,30 @@
   <title>Unsubscribe - Job Search Assistant</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#1a2023">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%2330393d'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%232ccab7'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="wrap">
     <header class="top">
       <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Job Search Assistant</span></a>
-      <a class="top-link" href="privacy.html">Privacy</a>
+      <nav aria-label="Page"><a href="privacy.html">Privacy</a></nav>
     </header>
-    <main style="padding-top:40px">
-      <div class="card">
-        <div class="done" id="ask">
-          <div class="mark">Unsubscribe</div>
-          <h2>Leaving?</h2>
-          <p>This <strong>stops all emails</strong> and <strong>deletes your details</strong>. You can sign up again at any time.</p>
-          <p style="margin-top:22px"><button class="btn" id="go" type="button">Unsubscribe and delete my details</button></p>
-          <p class="small" style="margin-top:16px">Want different jobs instead? Fill in the <a href="./">form</a> again with the same email. We update your settings after you confirm.</p>
-        </div>
-        <div class="done" id="ok" hidden>
-          <div class="mark">Unsubscribed</div>
-          <h2>Done. Take it easy.</h2>
-          <p>You will get no more emails. Your details are deleted. Good luck with the search.</p>
-        </div>
-        <div class="done" id="bad" hidden>
-          <div class="mark">Not found</div>
-          <h2>Nothing to delete</h2>
-          <p>We could not find a subscription for this link. You may have unsubscribed already.</p>
-        </div>
+    <main class="page">
+      <div id="ask">
+        <h1>Leaving?</h1>
+        <p>This <strong>stops all emails</strong> and <strong>deletes your details</strong>. You can sign up again at any time.</p>
+        <button class="btn" id="go" type="button">Unsubscribe and delete my details</button>
+        <p class="fine" style="margin-top:22px">Want different jobs instead? Fill in the <a href="./">form</a> again with the same email. Your new settings start after you confirm.</p>
+      </div>
+      <div id="ok" hidden>
+        <h1>Done. Take it easy.</h1>
+        <p>You will get no more emails, and your details are deleted. Good luck with the search.</p>
+      </div>
+      <div id="bad" hidden>
+        <h1>Nothing to delete</h1>
+        <p>I could not find a subscription for this link. You may have unsubscribed already.</p>
       </div>
     </main>
     <footer>
