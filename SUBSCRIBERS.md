@@ -217,7 +217,8 @@ You collect personal data, so:
 | `docs/confirm.html` | Page the confirmation link opens |
 | `docs/unsubscribe.html` | Page the unsubscribe link opens |
 | `docs/privacy.html` | Privacy notice |
-| `docs/style.css` | The theme. All colours are at the top |
+| `docs/style.css` | The Teal Slate theme. All colours are at the top |
+| `docs/fonts/` | Source Sans 3 and JetBrains Mono, hosted here |
 | `docs/config.js` | Public settings for the pages |
 | `supabase/schema.sql` | Database tables and functions. Run once |
 | `subscribers.py` | The daily emails |

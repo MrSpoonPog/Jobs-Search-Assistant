@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Job Search Assistant - jobs that fit you, sent to your inbox</title>
   <meta name="description" content="Tell us what you do and what you want. We check the UK job boards and email you the roles that fit. Free.">
-  <meta name="theme-color" content="#0a1310">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232b5a42'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%238fe3b0'/%3E%3C/g%3E%3C/svg%3E">
+  <meta name="theme-color" content="#1a2023">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%2330393d'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%232ccab7'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,13 +18,13 @@
 
     <section class="hero">
       <span class="eyebrow">Free UK job alerts</span>
-      <h1>Jobs that fit you.<br><em>Sent while you chill.</em></h1>
-      <p class="lede">Tell us what you do and what you want. We check the big UK job boards and send you only the roles that fit. No spam, no recruiters, no noise.</p>
+      <h1>Jobs that fit you, sent to your inbox.</h1>
+      <p class="lede">Tell us what you want and where. We check <strong>Reed and Adzuna</strong> every day and email you <strong>only the good fits</strong>. It is free, and you can leave with one click.</p>
 
       <ol class="steps">
-        <li><strong>Tell us</strong>What you want and where.</li>
-        <li><strong>We look</strong>Reed and Adzuna, every day.</li>
-        <li><strong>You get</strong>A short email of good fits.</li>
+        <li><strong>You tell us</strong>The jobs you want, and where.</li>
+        <li><strong>We search</strong>Reed and Adzuna, every morning.</li>
+        <li><strong>You read</strong>A short email of the best fits.</li>
       </ol>
     </section>
 
@@ -147,17 +147,17 @@
         </form>
 
         <div class="done" id="done" hidden>
-          <div class="big" aria-hidden="true">📬</div>
+          <div class="mark">Almost done</div>
           <h2>Check your inbox</h2>
-          <p>We sent you a link. Tap it to confirm and you are in. It can take a minute, and it sometimes lands in spam or promotions.</p>
+          <p>We sent you a link. <strong>Tap it to confirm</strong>, and then you are in.</p>
+          <p class="small">It can take a minute. If you cannot find it, look in spam or promotions.</p>
         </div>
       </div>
 
       <aside class="card support" data-support>
-        <div class="cup" aria-hidden="true">☕</div>
         <div>
           <h3>Free for everyone</h3>
-          <p>This is a one-person project. If it helps you, you can buy me a coffee or give £1 a month to keep it running. Totally optional, you get the same emails either way.</p>
+          <p>One person runs this. If it helps you, a coffee or £1 a month keeps it going. <strong>It is optional.</strong> Everyone gets the same emails.</p>
         </div>
         <div class="buttons">
           <a class="btn" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
@@ -236,7 +236,7 @@
         if (!res.ok) throw new Error(res.error || "unknown");
         form.hidden = true;
         document.getElementById("done").hidden = false;
-        document.getElementById("form-card").scrollIntoView({ behavior: "smooth", block: "center" });
+        document.getElementById("form-card").scrollIntoView({ block: "nearest" });
       } catch (ex) {
         showError(MESSAGES[ex.message] || "Something went wrong on our side. Try again in a minute.");
       } finally {

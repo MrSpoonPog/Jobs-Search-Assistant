@@ -161,24 +161,23 @@ declare
   v_hi    text := case when coalesce(p_first_name, '') = '' then 'Hey'
                        else 'Hey ' || p_first_name end;
   v_line  text := case when p_is_update
-                       then 'Someone (hopefully you) asked to change your job alert settings. Tap below to apply the changes.'
-                       else 'One tap and you are in. After that, we send you jobs that fit what you told us.' end;
+                       then 'Someone (we hope you) asked to change your job alert settings. Tap the button to use the new settings.'
+                       else 'Tap the button to confirm your email. After that, we send you jobs that fit what you told us.' end;
   v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
   v_html  text;
   v_text  text;
 begin
   v_html := format($html$
 <!doctype html>
-<html><body style="margin:0;padding:0;background:#0a1310">
-<div style="padding:32px 16px;background:#0a1310">
-  <div style="max-width:520px;margin:0 auto;background:#112019;border:1px solid #1d3428;border-radius:20px;padding:32px">
-    <div style="font:600 13px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8fe3b0">%1$s</div>
-    <div style="font:700 24px system-ui,sans-serif;color:#e3f1e8;margin:14px 0 8px">%2$s 👋</div>
-    <div style="font:16px/1.55 system-ui,sans-serif;color:#b9d3c4">%3$s</div>
-    <a href="%4$s" style="display:inline-block;margin:24px 0 8px;padding:13px 26px;border-radius:999px;background:#8fe3b0;color:#062014;font:700 15px system-ui,sans-serif;text-decoration:none">%5$s</a>
-    <div style="font:13px/1.5 system-ui,sans-serif;color:#5f8170;margin-top:22px">
-      The link works for 7 days. If you did not ask for this, ignore this email.
-      Nothing happens and we delete the details after 7 days.
+<html><body style="margin:0;padding:0;background:#1a2023">
+<div style="padding:32px 16px;background:#1a2023">
+  <div style="max-width:560px;margin:0 auto;background:#222b2f;border:1px solid #3c4144;border-radius:8px;padding:32px">
+    <div style="font:700 12.5px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#95a2a4">%1$s</div>
+    <div style="font:900 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#8fc8be;margin:12px 0 10px">%2$s</div>
+    <div style="font:20px/1.55 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#ebe5d1">%3$s</div>
+    <a href="%4$s" style="display:inline-block;margin:24px 0 8px;padding:12px 22px;border-radius:8px;background:#2ccab7;color:#1a2023;font:700 16px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;text-decoration:none">%5$s</a>
+    <div style="font:16px/1.5 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#95a2a4;margin-top:22px">
+      The link works for 7 days. Did not ask for this? Ignore this email. Nothing happens, and we delete the details after 7 days.
     </div>
   </div>
 </div>
