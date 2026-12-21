@@ -23,7 +23,7 @@
       </div>
       <div id="ok" hidden>
         <h1 id="ok-title">You are in</h1>
-        <p id="ok-text">Your first email comes with my next run, early in the morning (UK time). After that, I only email when I find something new.</p>
+        <p id="ok-text">My next run is early in the morning (UK time). If I find a match, your first email comes then. After that, I only email when I find something new.</p>
         <p><a href="./">Back to the home page</a></p>
       </div>
       <div id="bad" hidden>
@@ -65,7 +65,7 @@
       const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
       if (res.first_name) document.getElementById("ok-title").textContent = "You are in, " + res.first_name;
       if (often) document.getElementById("ok-text").textContent =
-        "Your first email comes with my next run, early in the morning (UK time). After that, I check " + often + ". I only email when I find something new.";
+        "My next run is early in the morning (UK time). If I find a match, your first email comes then. After that, I check " + often + ". I only email when I find something new.";
       show("ok");
     } catch (e) { show("bad"); }
   })();

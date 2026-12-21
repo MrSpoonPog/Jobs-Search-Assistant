@@ -102,23 +102,42 @@ class DB:
             raise RuntimeError(f"Supabase {method} {path.split('?')[0]} -> {r.status_code}: {r.text[:200]}")
         return r.json() if r.text else None
 
+    def _all(self, path, page=1000):
+        """GET every row. Supabase gives at most 1,000 rows a request, so page."""
+        rows, offset = [], 0
+        while True:
+            batch = self._req("GET", f"{path}&limit={page}&offset={offset}") or []
+            rows += batch
+            if len(batch) < page:
+                return rows
+            offset += page
+
     def active_subscribers(self):
-        return self._req("GET", "subscribers?status=eq.active"
-                                "&select=id,email,prefs,manage_token,last_sent_at,confirmed_at"
-                                "&order=last_sent_at.asc.nullsfirst")
+        # People checked longest ago go first, so nobody waits for ever when
+        # the API budget runs out.
+        return self._all("subscribers?status=eq.active"
+                         "&select=id,email,prefs,manage_token,last_sent_at,last_checked_at"
+                         "&order=last_checked_at.asc.nullsfirst,id.asc")
 
     def sent_keys(self, sub_id):
-        rows = self._req("GET", f"sent_jobs?subscriber_id=eq.{sub_id}&select=job_key")
+        rows = self._all(f"sent_jobs?subscriber_id=eq.{sub_id}&select=job_key&order=job_key.asc")
         return {r["job_key"] for r in rows}
 
+    def mark_checked(self, sub_id):
+        """Set last_checked_at. Returns False if the person has unsubscribed."""
+        rows = self._req("PATCH", f"subscribers?id=eq.{sub_id}&status=eq.active",
+                         headers={"Prefer": "return=representation"},
+                         data=json.dumps({"last_checked_at": NOW.isoformat()}))
+        return bool(rows)
+
     def record_sent(self, sub_id, keys):
+        self._req("PATCH", f"subscribers?id=eq.{sub_id}",
+                  headers={"Prefer": "return=minimal"},
+                  data=json.dumps({"last_sent_at": NOW.isoformat()}))
         if keys:
             self._req("POST", "sent_jobs",
                       headers={"Prefer": "resolution=ignore-duplicates,return=minimal"},
                       data=json.dumps([{"subscriber_id": sub_id, "job_key": k} for k in keys]))
-        self._req("PATCH", f"subscribers?id=eq.{sub_id}",
-                  headers={"Prefer": "return=minimal"},
-                  data=json.dumps({"last_sent_at": NOW.isoformat()}))
 
     def cleanup(self):
         """Delete never-confirmed sign-ups after 7 days and old history after 90."""
@@ -155,7 +174,8 @@ def clean_prefs(p):
         salary = salary if 0 < salary < 500_000 else None
     except (TypeError, ValueError):
         salary = None
-    types = [t for t in (p.get("job_types") or []) if t in
+    raw = p.get("job_types")
+    types = [t for t in (raw if isinstance(raw, list) else []) if isinstance(t, str) and t in
              ("full_time", "part_time", "permanent", "contract", "temp")]
 
     return {
@@ -175,9 +195,11 @@ def clean_prefs(p):
 
 
 def is_due(sub, prefs):
-    last = parse_date(sub.get("last_sent_at"))
+    seen = [d for d in (parse_date(sub.get("last_sent_at")),
+                        parse_date(sub.get("last_checked_at"))) if d]
+    last = max(seen) if seen else None
     if last is None:
-        return True                      # first email goes out at the next run
+        return True                      # first check is at the next run
     if NOW - last < timedelta(hours=20):
         return False                     # stops doubles if the run is repeated
     return NOW.weekday() in SEND_DAYS[prefs["frequency"]]
@@ -224,9 +246,9 @@ class Searcher:
             return []
         out = []
         for j in r.json().get("results", []):
-            job = base.mk(j.get("title"), (j.get("company") or {}).get("display_name", "Unknown"),
-                          j.get("redirect_url", ""), (j.get("location") or {}).get("display_name", ""),
-                          parse_date(j.get("created")), "adzuna", None, j.get("description", ""))
+            job = base.mk(j.get("title"), clean((j.get("company") or {}).get("display_name")) or "Unknown",
+                          j.get("redirect_url") or "", (j.get("location") or {}).get("display_name"),
+                          parse_date(j.get("created")), "adzuna", None, j.get("description"))
             job["salary_min"] = j.get("salary_min")
             job["salary_max"] = j.get("salary_max")
             job["types"] = {j.get("contract_time"), j.get("contract_type")} - {None}
@@ -255,9 +277,12 @@ class Searcher:
             posted = None
             if m := re.match(r"(\d{2})/(\d{2})/(\d{4})", str(j.get("date") or "")):
                 posted = parse_date(f"{m[3]}-{m[2]}-{m[1]}")
-            job = base.mk(j.get("jobTitle"), j.get("employerName", "Unknown"), j.get("jobUrl", ""),
-                          j.get("locationName", ""), posted, "reed", None,
-                          j.get("jobDescription", ""))
+            # Reed has no age filter, so apply the Adzuna limit here.
+            if posted is None or (NOW - posted).days > self.max_days:
+                continue
+            job = base.mk(j.get("jobTitle"), clean(j.get("employerName")) or "Unknown",
+                          j.get("jobUrl") or "", j.get("locationName"), posted, "reed", None,
+                          j.get("jobDescription"))
             job["salary_min"] = j.get("minimumSalary")
             job["salary_max"] = j.get("maximumSalary")
             job["types"] = set()
@@ -469,11 +494,34 @@ def render(jobs, prefs, manage_url, st):
 </body></html>"""
 
 
-def render_text(jobs, prefs, manage_url):
-    lines = [f"{len(jobs)} jobs for you: {', '.join(prefs['wants'])}", ""]
+def subject_line(jobs, prefs):
+    n = len(jobs)
+    what = prefs["wants"][0] if len(prefs["wants"]) == 1 else "matching"
+    return (f"{n} new {what} job{'s' if n != 1 else ''}"
+            + (f" near {prefs['location']}" if prefs["location"] else "")
+            + (" or remote" if prefs["remote"] else ""))
+
+
+def render_text(jobs, prefs, manage_url, st):
+    """The plain-text part. Same content as the HTML, for text-only readers."""
+    n = len(jobs)
+    hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
+    where = (prefs["location"] or "anywhere in the UK") + (" and remote" if prefs["remote"] else "")
+    lines = [f"{hi}, {n} new job{'s' if n != 1 else ''} for you",
+             f"{', '.join(prefs['wants'])} - {where}. Best matches first.", ""]
     for j in jobs:
-        lines += [j["title"], f"  {j['company']} - {j['location']}", f"  {j['url']}", ""]
-    lines += ["Unsubscribe and delete my details: " + manage_url]
+        posted = parse_date(j.get("posted"))
+        days = (NOW - posted).days if posted else None
+        age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
+        why = ", ".join(w for w in j["why"][:4] if w != "new")
+        lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x)]
+        lines += [f"  {why}"] if why else []
+        lines += [f"  {j['url']}", ""]
+    site = st["site_url"].rstrip("/") + "/"
+    lines += ["Apply early. Many employers read applications as they arrive.", "",
+              f"You get this because you signed up at {st['brand_name']}.",
+              f"Change what you get: {site}",
+              f"Unsubscribe and delete my details: {manage_url}"]
     return "\n".join(lines)
 
 
@@ -536,6 +584,50 @@ def preview(path, st):
 # main
 # ----------------------------------------------------------------------------
 
+def safe(e):
+    """Error text for the public log, with any email address taken out."""
+    return re.sub(r"[^\s@\"'<>]+@[^\s@\"'<>]+", "<email>", str(e))[:120]
+
+
+def run_one(sub, db, searcher, st, args, who):
+    """Check one subscriber. Returns sent, nothing, failed or skip."""
+    prefs = clean_prefs(sub.get("prefs"))
+    if not prefs["wants"] or not (args.force or is_due(sub, prefs)):
+        return "skip"
+
+    found = jobs_for(prefs, searcher)
+    already = db.sent_keys(sub["id"])
+    jobs = pick_jobs(found, prefs, already, int(st["max_jobs_per_email"]), int(st["min_score"]))
+    print(f"  {who:<5} {len(found):>4} found, {len(jobs):>2} to send")
+
+    if args.dry_run:
+        for j in jobs[:5]:
+            print(f"           {j['score']:>3}  {j['company'][:22]:<24} {j['title'][:50]}")
+        return "nothing" if not jobs else "skip"
+
+    # Also tells us if the person unsubscribed while we searched.
+    if not db.mark_checked(sub["id"]):
+        print(f"  {who:<5} unsubscribed during the run - not sent")
+        return "skip"
+    if not jobs:
+        return "nothing"
+
+    manage = st["site_url"].rstrip("/") + f"/unsubscribe.html?token={sub['manage_token']}"
+    try:
+        send(sub["email"], subject_line(jobs, prefs), render(jobs, prefs, manage, st),
+             render_text(jobs, prefs, manage, st), manage, st)
+    except Exception as e:                                       # noqa: BLE001
+        print(f"  ! send failed for {who}: {safe(e)}")
+        return "failed"
+    time.sleep(0.6)                          # Resend free tier: 2 requests a second
+    try:
+        # keys for both the URL and the title+company, so a re-post is not resent
+        db.record_sent(sub["id"], sorted({j["key"] for j in jobs} | {j["dup"] for j in jobs}))
+    except Exception as e:                                       # noqa: BLE001
+        print(f"  ! sent to {who}, but could not save the history: {safe(e)}")
+    return "sent"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="search and print, send nothing")
@@ -566,44 +658,22 @@ def main():
     searcher = Searcher(int(st["max_calls_per_source"]), int(st["max_days_old"]))
     sent = skipped = failed = 0
 
-    for sub in subs:
-        prefs = clean_prefs(sub.get("prefs"))
-        who = sub["email"][:3] + "***"        # never print full addresses in public logs
-        if not prefs["wants"]:
-            continue
-        if not (args.force or is_due(sub, prefs)):
-            continue
+    for i, sub in enumerate(subs, 1):
+        # The repo is public, so its run logs are too: print a number, never
+        # an address or what the person wants.
+        who = f"#{i}"
         if searcher.out_of_budget():
-            print("  ! API budget used up - the rest go first on the next run")
+            print("  ! API budget used up - the people not checked go first on the next run")
             break
-
-        found = jobs_for(prefs, searcher)
-        already = db.sent_keys(sub["id"])
-        jobs = pick_jobs(found, prefs, already, int(st["max_jobs_per_email"]), int(st["min_score"]))
-        print(f"  {who:<8} {len(found):>4} found, {len(jobs):>2} to send  ({', '.join(prefs['wants'])})")
-
-        if not jobs:
-            skipped += 1
-            continue
-        if args.dry_run:
-            for j in jobs[:5]:
-                print(f"           {j['score']:>3}  {j['company'][:22]:<24} {j['title'][:50]}")
-            continue
-
-        manage = st["site_url"].rstrip("/") + f"/unsubscribe.html?token={sub['manage_token']}"
-        subject = (f"{len(jobs)} new {prefs['wants'][0]} job{'s' if len(jobs) != 1 else ''}"
-                   + (f" near {prefs['location']}" if prefs["location"] else ""))
         try:
-            send(sub["email"], subject, render(jobs, prefs, manage, st),
-                 render_text(jobs, prefs, manage), manage, st)
+            result = run_one(sub, db, searcher, st, args, who)
         except Exception as e:                                   # noqa: BLE001
-            failed += 1
-            print(f"  ! send failed for {who}: {str(e)[:120]}")
-            continue
-        # keys for both the URL and the title+company, so a re-post is not resent
-        db.record_sent(sub["id"], sorted({j["key"] for j in jobs} | {j["dup"] for j in jobs}))
-        sent += 1
-        time.sleep(0.6)                      # Resend free tier: 2 requests a second
+            # One bad row or one failed request must not stop everyone else.
+            result = "failed"
+            print(f"  ! error for {who}: {type(e).__name__}: {safe(e)}")
+        sent += result == "sent"
+        skipped += result == "nothing"
+        failed += result == "failed"
 
     print(f"  sent {sent}, nothing new for {skipped}, failed {failed}, "
           f"API calls adzuna={searcher.calls['adzuna']} reed={searcher.calls['reed']}")

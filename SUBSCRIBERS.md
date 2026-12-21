@@ -39,7 +39,8 @@ and mail from a Gmail address to strangers often goes to spam. A cheap
 `.co.uk` or `.uk` fixes both.
 
 **The data is never in this repo.** The repo is public. Subscriber details stay
-in Supabase. The workflow only prints the first 3 letters of each email.
+in Supabase. The workflow log shows a number for each person, never an email
+address or the jobs they want.
 
 ---
 
@@ -51,6 +52,8 @@ in Supabase. The workflow only prints the first 3 letters of each email.
    **London (eu-west-2)** region.
 2. Go to **SQL Editor**, then **New query**. Paste all of
    [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+   If you ran an older copy of this file before, run the new one again. It
+   adds the new columns and keeps your data.
 3. Go to **Project Settings**, then **API Keys**. Copy these:
    - the **Project URL**
    - the **anon / publishable** key. This one is public. It goes in `docs/config.js`.
@@ -69,7 +72,13 @@ in Supabase. The workflow only prints the first 3 letters of each email.
    ```sql
    select vault.create_secret('re_YOUR_KEY_HERE', 'resend_api_key');
    update private.settings set value = 'Low Noise <jobs@your-domain.co.uk>' where key = 'email_from';
+   update private.settings set value = 'Low Noise' where key = 'brand_name';
+   update private.settings set value = 'https://mrspoonpog.github.io/Jobs-Search-Assistant' where key = 'site_url';
    ```
+
+   `site_url` must be the same as `site_url` in `config.json`. The
+   confirmation link uses the database value, and the job emails use
+   `config.json`.
 
 ### 3. Ko-fi (optional support)
 
@@ -111,12 +120,15 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `coffee_url`, `monthly_url` | Support buttons in the emails. Empty hides them |
 | `max_jobs_per_email` | Most jobs in one email (12) |
 | `min_score` | Lowest score that gets sent (35 of 100) |
-| `max_days_old` | Ignore adverts older than this (14) |
+| `max_days_old` | Ignore adverts older than this, on both boards (14). Reed adverts with no date are ignored too |
 | `max_calls_per_source` | Most Reed and most Adzuna calls in one run (120 each) |
 
-### 5. Turn on the website
+### 5. Merge, then turn on the website
 
-GitHub repo, **Settings**, **Pages**. Source: **Deploy from a branch**.
+The new files are on a branch until you merge its pull request. GitHub Pages
+and the daily workflow both use `main`, so merge the pull request first.
+
+Then go to the GitHub repo, **Settings**, **Pages**. Source: **Deploy from a branch**.
 Branch: `main`, folder: `/docs`. Save. After a minute the page is at
 `https://mrspoonpog.github.io/Jobs-Search-Assistant/`.
 
@@ -155,13 +167,17 @@ A `403` or `422` from Resend usually means the domain is not verified yet or
 
 ## What people get
 
-- **The first email** comes at the next morning run after they confirm, on any day.
+- **The first check** is at the next morning run after they confirm, on any
+  day. If it finds a match, the first email goes out then.
 - **After that**, on their days: every weekday, Mondays and Thursdays, or Mondays.
-- **No new jobs, no email.** A job is never sent to the same person twice.
+- **No new jobs, no email.** A job is not sent to the same person again for
+  90 days.
 - **Changing settings:** they fill in the form again with the same email. The
   new settings apply only after they tap the new confirmation link, so nobody
   can change someone else's settings.
-- **Unsubscribe** is one click and deletes their row and history.
+- **Unsubscribe:** the link in every job email opens a page. One button press
+  there deletes their row and history. Nothing happens when the page only
+  loads, so link scanners cannot unsubscribe anyone.
 
 ### How jobs are picked
 
@@ -171,16 +187,21 @@ search. Each job then gets a score out of 100:
 
 | Points | For |
 |---|---|
-| up to 45 | The job title matches what they asked for |
-| up to 18 | The level matches (internship, entry, junior, mid, senior) |
-| up to 20 | Posted in the last 2 days (12 in a week, 5 in two weeks) |
-| up to 12 | The advert mentions their skills |
+| 45, 28 or 12 | All words of a wanted job in the title (45), half of them or more (28), or all of them only in the description (12) |
+| 18 or 6 | A word for their level in the title (18), else 6. A senior title gets −15 instead when a student or graduate chose "any level" |
+| 20, 12 or 5 | Posted in the last 2 days (20), 7 days (12) or 14 days (5) |
+| 4 a skill, up to 12 | Each of their skills that the advert names |
 | 8 | Salary at or above their lowest salary |
-| 5 to 10 | Location or remote fit, job type fit |
+| 5 | Job type matches, when the board gives one |
+| 10 or 6 | A local result (10), or a remote result that says remote (6) |
 
-These remove a job: no title match, a senior title for someone who wants
-entry level or junior, a salary under their lowest, the wrong job type, or a
-"remote" result that does not say remote.
+The most is 100. A job needs `min_score` (35) to go in an email.
+
+These remove a job: the wanted job is not in the title or description; a
+senior title for someone who wants internship, entry level or junior; no
+internship word in the title for someone who wants an internship; a known
+salary under their lowest; a known job type that is wrong; a remote result
+that does not say remote; an advert older than `max_days_old`.
 
 ---
 
@@ -188,16 +209,25 @@ entry level or junior, a salary under their lowest, the wrong job type, or a
 
 - **API limits.** Reed and Adzuna free keys have rate limits, and internbot
   uses the same keys. `max_calls_per_source` stops one run from using them
-  all. If the limit stops a run, the people not done are first in the queue
-  the next morning. Each person costs at most 3 calls per source, or 6 with
-  remote. Check the limits on your Adzuna and Reed developer pages.
-- **Resend free plan:** 100 emails a day. That is about 100 daily subscribers,
-  or more if most choose twice a week or weekly.
+  all. The people checked longest ago go first, so if the limit stops a run,
+  the people not checked go first the next time they are due. Each person costs at
+  most 3 calls per source, or 6 with remote. Searches that other people
+  already made in the same run cost nothing. Check the limits on your Adzuna
+  and Reed developer pages.
+- **Resend free plan:** 100 emails a day, for job emails and confirmation
+  emails together. That is about 50 daily subscribers, or more if most choose
+  twice a week or weekly.
 - **Supabase free plan** pauses a project after a week with no activity. The
   daily run uses it, so this does not happen while the workflow runs.
 - **Spam protection.** The form has a hidden field for bots. One address gets
-  at most one confirmation email every 10 minutes. The whole site sends at
-  most 60 confirmation emails an hour.
+  at most 1 confirmation email every 10 minutes and 3 in 24 hours. The whole
+  site sends at most 20 confirmation emails an hour and 50 a day. Change the
+  caps with `confirm_emails_per_hour` and `confirm_emails_per_day` in
+  `private.settings`. Keep the daily cap well under your Resend quota, so the
+  job emails still go out. During a flood of fake sign-ups, real people see
+  "busy" until the cap clears.
+- **One bad row does not stop the run.** If one person's check fails, the log
+  shows the error and the run goes on to the next person.
 
 ## The legal part (UK)
 
@@ -222,6 +252,7 @@ You collect personal data, so:
 | `docs/style.css` | The theme: Teal Slate background, Forest Green type. All colours are at the top |
 | `docs/fonts/` | Source Sans 3 and JetBrains Mono, hosted here |
 | `docs/config.js` | Public settings for the pages |
+| `docs/app.js` | Shared page code: fills in the settings and calls the database |
 | `supabase/schema.sql` | Database tables and functions. Run once |
 | `subscribers.py` | The daily emails |
 | `.github/workflows/subscribers.yml` | Runs `subscribers.py` every morning |

@@ -40,8 +40,21 @@ create table if not exists private.settings (
 insert into private.settings (key, value) values
   ('site_url',   'https://mrspoonpog.github.io/Jobs-Search-Assistant'),
   ('email_from', 'Low Noise <jobs@YOUR-DOMAIN.co.uk>'),
-  ('brand_name', 'Low Noise')
+  ('brand_name', 'Low Noise'),
+  -- Confirmation emails share the Resend quota (free plan: 100 a day) with
+  -- the job emails. These caps keep a flood of fake sign-ups from using it up.
+  ('confirm_emails_per_hour', '20'),
+  ('confirm_emails_per_day',  '50')
 on conflict (key) do nothing;
+
+
+-- One row per confirmation email sent: the time only, no address.
+-- subscribe() counts these for the caps above and deletes rows after 2 days.
+create table if not exists private.confirm_log (
+  sent_at timestamptz not null default now()
+);
+
+create index if not exists confirm_log_sent_at_idx on private.confirm_log (sent_at);
 
 
 create table if not exists public.subscribers (
@@ -58,6 +71,12 @@ create table if not exists public.subscribers (
   confirmed_at    timestamptz,
   last_sent_at    timestamptz
 );
+
+-- Columns added after the first version. "add column if not exists" makes
+-- this safe on a database made from an older copy of this file.
+alter table public.subscribers add column if not exists last_checked_at timestamptz;  -- last daily check, match or not
+alter table public.subscribers add column if not exists confirm_count   integer not null default 0;  -- confirmation emails since confirm_window
+alter table public.subscribers add column if not exists confirm_window  timestamptz;
 
 create index if not exists subscribers_status_idx  on public.subscribers (status);
 create index if not exists subscribers_confirm_idx on public.subscribers (confirm_token);
@@ -82,10 +101,12 @@ create index if not exists sent_jobs_sent_at_idx on public.sent_jobs (sent_at);
 alter table public.subscribers enable row level security;
 alter table public.sent_jobs   enable row level security;
 alter table private.settings   enable row level security;
+alter table private.confirm_log enable row level security;
 
 revoke all on public.subscribers from anon, authenticated;
 revoke all on public.sent_jobs   from anon, authenticated;
 revoke all on private.settings   from anon, authenticated;
+revoke all on private.confirm_log from anon, authenticated;
 
 
 -- ----------------------------------------------------------------------------
@@ -148,8 +169,12 @@ end;
 $$;
 
 
-create or replace function private.send_confirm_email(p_to text, p_first_name text,
-                                                      p_token uuid, p_is_update boolean)
+-- The first version also took a first name. Anyone can type anything in the
+-- form, so the confirmation email no longer shows any text from it.
+drop function if exists private.send_confirm_email(text, text, uuid, boolean);
+
+create or replace function private.send_confirm_email(p_to text, p_token uuid,
+                                                      p_is_update boolean)
 returns void
 language plpgsql
 security definer
@@ -158,12 +183,14 @@ as $$
 declare
   v_brand text := coalesce(private.setting('brand_name'), 'Low Noise');
   v_link  text := rtrim(private.setting('site_url'), '/') || '/confirm.html?token=' || p_token;
-  v_hi    text := case when coalesce(p_first_name, '') = '' then 'Hi'
-                       else 'Hi ' || p_first_name end;
+  v_hi    text := 'Hi';
   v_line  text := case when p_is_update
-                       then 'Someone (we hope you) asked to change your job alert settings. Tap the button to use the new settings.'
+                       then 'Someone asked to change your job alert settings. If it was you, tap the button to use the new settings.'
                        else 'Tap the button to confirm your email. After that, I send you jobs that fit what you told me.' end;
   v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
+  v_foot  text := case when p_is_update
+                       then 'The link works for 7 days. Did not ask for this? Ignore this email. Your current settings stay as they are.'
+                       else 'The link works for 7 days. Did not ask for this? Ignore this email. Nothing happens, and I delete the details after 7 days.' end;
   v_html  text;
   v_text  text;
 begin
@@ -176,16 +203,15 @@ begin
     <h1 style="font:800 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6bbf7a;margin:14px 0 10px">%2$s</h1>
     <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#a9d9b5;margin:0">%3$s</p>
     <a href="%4$s" style="display:inline-block;margin:26px 0 10px;padding:15px 26px;border-radius:6px;background:#6bbf7a;border-bottom:4px solid #2e7d32;color:#121a16;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
-    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6a8f74;margin:22px 0 0">
-      The link works for 7 days. Did not ask for this? Ignore this email. Nothing happens, and the details are deleted after 7 days.
-    </p>
+    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6a8f74;margin:22px 0 0">%6$s</p>
   </div>
 </div>
 </body></html>$html$,
-    private.h(v_brand), private.h(v_hi), private.h(v_line), private.h(v_link), private.h(v_btn));
+    private.h(v_brand), private.h(v_hi), private.h(v_line), private.h(v_link), private.h(v_btn),
+    private.h(v_foot));
 
   v_text := v_hi || E',\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
-            E'\n\nThe link works for 7 days. If you did not ask for this, ignore this email.';
+            E'\n\n' || v_foot;
 
   perform private.send_email(
     p_to,
@@ -213,8 +239,9 @@ declare
   v_email  text := lower(btrim(coalesce(p_email, '')));
   v_token  uuid := gen_random_uuid();
   v_row    public.subscribers;
-  v_recent integer;
-  v_name   text;
+  v_hour   integer;
+  v_day    integer;
+  v_count  integer;
 begin
   -- Honeypot. People never see the "website" field, bots fill it in.
   -- Say "ok" so the bot learns nothing.
@@ -232,38 +259,51 @@ begin
     return jsonb_build_object('ok', false, 'error', 'invalid_prefs');
   end if;
 
-  -- Brake: stop a flood of sign-ups from using up the email quota.
-  select count(*) into v_recent
-    from public.subscribers
-   where confirm_sent_at > now() - interval '1 hour';
-  if v_recent >= 60 then
-    return jsonb_build_object('ok', false, 'error', 'busy');
-  end if;
-
-  v_name := left(btrim(coalesce(p_prefs ->> 'first_name', '')), 40);
-
+  -- Per address: at most 1 confirmation email every 10 minutes and 3 a day,
+  -- so nobody can use this form to fill someone else's inbox. Say "ok" so the
+  -- form tells a stranger nothing about which addresses are signed up.
   select * into v_row from public.subscribers where email = v_email for update;
 
   if found then
-    -- Max one confirmation email per address every 10 minutes, so nobody can
-    -- use this form to spam someone else.
-    if v_row.confirm_sent_at > now() - interval '10 minutes' then
+    v_count := case when v_row.confirm_window > now() - interval '24 hours'
+                    then v_row.confirm_count else 0 end;
+    if v_row.confirm_sent_at > now() - interval '10 minutes' or v_count >= 3 then
       return jsonb_build_object('ok', true);
     end if;
+  end if;
 
+  -- In total: caps from private.settings, counted by emails actually sent.
+  -- One lock, so two sign-ups at the same moment cannot both pass the count.
+  perform pg_advisory_xact_lock(hashtext('low_noise_confirm_log'));
+  delete from private.confirm_log where sent_at < now() - interval '2 days';
+  select count(*) filter (where sent_at > now() - interval '1 hour'),
+         count(*) filter (where sent_at > now() - interval '24 hours')
+    into v_hour, v_day
+    from private.confirm_log;
+  if v_hour >= coalesce(private.setting('confirm_emails_per_hour'), '20')::int
+     or v_day >= coalesce(private.setting('confirm_emails_per_day'), '50')::int then
+    return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+
+  if v_row.id is not null then
     update public.subscribers
        set pending_prefs   = p_prefs,
            confirm_token   = v_token,
-           confirm_sent_at = now()
+           confirm_sent_at = now(),
+           confirm_count   = v_count + 1,
+           confirm_window  = case when v_count = 0 then now() else confirm_window end
      where id = v_row.id;
 
-    perform private.send_confirm_email(v_email, v_name, v_token, v_row.status = 'active');
+    perform private.send_confirm_email(v_email, v_token, v_row.status = 'active');
   else
-    insert into public.subscribers (email, pending_prefs, confirm_token, confirm_sent_at)
-    values (v_email, p_prefs, v_token, now());
+    insert into public.subscribers (email, pending_prefs, confirm_token, confirm_sent_at,
+                                    confirm_count, confirm_window)
+    values (v_email, p_prefs, v_token, now(), 1, now());
 
-    perform private.send_confirm_email(v_email, v_name, v_token, false);
+    perform private.send_confirm_email(v_email, v_token, false);
   end if;
+
+  insert into private.confirm_log default values;
 
   return jsonb_build_object('ok', true);
 end;
@@ -342,6 +382,10 @@ grant execute on function public.unsubscribe(uuid)            to anon, authentic
 --      update private.settings set value = 'Low Noise <jobs@your-domain.co.uk>' where key = 'email_from';
 --      update private.settings set value = 'Low Noise' where key = 'brand_name';   -- the name in emails
 --      update private.settings set value = 'https://mrspoonpog.github.io/Jobs-Search-Assistant' where key = 'site_url';
+--
+--    Optional - the caps on confirmation emails (defaults 20 an hour, 50 a day).
+--    Keep the daily cap well below your Resend quota, so the job emails still fit:
+--      update private.settings set value = '50' where key = 'confirm_emails_per_day';
 --
 -- To see whether confirmation emails went out:
 --      select id, status_code, content from net._http_response order by id desc limit 10;
