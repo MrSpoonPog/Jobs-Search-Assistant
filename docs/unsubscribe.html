@@ -21,6 +21,7 @@
         <h1>Leaving?</h1>
         <p>This <strong>stops all emails</strong> and <strong>deletes your details</strong>. You can sign up again at any time.</p>
         <button class="btn" id="go" type="button">Unsubscribe and delete my details</button>
+        <div class="notice error" id="error" role="alert"></div>
         <p class="fine" style="margin-top:22px">Want different jobs instead? Fill in the <a href="./">form</a> again with the same email. Your new settings start after you confirm.</p>
       </div>
       <div id="ok" hidden>
@@ -41,7 +42,14 @@
   <script src="app.js"></script>
   <script>
   (function () {
-    const show = (id) => ["ask", "ok", "bad"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+    // Show one block and move focus to its heading, so a screen reader reads the result.
+    const show = (id) => {
+      ["ask", "ok", "bad"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+      if (id === "ask") return;
+      const h = document.querySelector("#" + id + " h1");
+      h.tabIndex = -1;
+      h.focus();
+    };
     const t = JSA.token();
     if (!t) return show("bad");
     const btn = document.getElementById("go");
@@ -57,6 +65,10 @@
       } catch (e) {
         btn.disabled = false;
         btn.textContent = "Try again";
+        const err = document.getElementById("error");
+        err.textContent = "Something went wrong on my side. Nothing was deleted yet. Try again in a minute.";
+        err.classList.add("show");
+        btn.focus();
       }
     });
   })();

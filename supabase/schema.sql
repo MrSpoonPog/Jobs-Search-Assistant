@@ -194,21 +194,36 @@ declare
   v_html  text;
   v_text  text;
 begin
+  -- Tables, not divs, for the width and the button: Outlook for Windows
+  -- ignores max-width, and padding on a link. %7$s is the inbox preview text.
   v_html := format($html$
 <!doctype html>
-<html><head><meta name="color-scheme" content="dark"></head><body style="margin:0;padding:0;background:#1a2023">
-<div style="padding:32px 18px;background:#1a2023">
+<html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<title>%1$s</title></head>
+<body style="margin:0;padding:0;background:#1a2023">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%7$s</div>
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1a2023" lang="en-GB" dir="ltr"><tr><td style="padding:32px 18px">
+<!--[if mso]><table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
   <div style="max-width:560px;margin:0 auto">
     <div style="font:700 13px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#6a8f74">%1$s</div>
     <h1 style="font:800 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6bbf7a;margin:14px 0 10px">%2$s</h1>
-    <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#a9d9b5;margin:0">%3$s</p>
-    <a href="%4$s" style="display:inline-block;margin:26px 0 10px;padding:15px 26px;border-radius:6px;background:#6bbf7a;border-bottom:4px solid #2e7d32;color:#121a16;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
-    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6a8f74;margin:22px 0 0">%6$s</p>
+    <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#a9d9b5;margin:0 0 26px">%3$s</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td bgcolor="#6bbf7a" style="border-radius:6px;border-bottom:4px solid #2e7d32;mso-padding-alt:15px 26px">
+        <a href="%4$s" style="display:inline-block;padding:15px 26px;color:#121a16;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
+      </td></tr></table>
+    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6a8f74;margin:32px 0 0">%6$s</p>
   </div>
-</div>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
 </body></html>$html$,
     private.h(v_brand), private.h(v_hi), private.h(v_line), private.h(v_link), private.h(v_btn),
-    private.h(v_foot));
+    private.h(v_foot),
+    private.h(case when p_is_update
+                   then 'Confirm the change to your job alert settings. The link works for 7 days.'
+                   else 'Confirm your email to start your job alerts. The link works for 7 days.' end));
 
   v_text := v_hi || E',\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
             E'\n\n' || v_foot;

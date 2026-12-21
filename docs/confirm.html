@@ -51,7 +51,13 @@
   <script src="app.js"></script>
   <script>
   (async function () {
-    const show = (id) => ["wait", "ok", "bad"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+    // Show one block and move focus to its heading, so a screen reader reads the result.
+    const show = (id) => {
+      ["wait", "ok", "bad"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+      const h = document.querySelector("#" + id + " h1");
+      h.tabIndex = -1;
+      h.focus();
+    };
     const t = JSA.token();
     if (!t) return show("bad");
     if (!JSA.configured) {

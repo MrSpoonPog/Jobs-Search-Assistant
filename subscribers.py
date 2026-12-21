@@ -472,10 +472,19 @@ def render(jobs, prefs, manage_url, st):
   </p>"""
 
     n = len(jobs)
+    # The inbox shows this after the subject. Without it, it shows the brand
+    # and the heading again. The filler stops the body text from following it.
+    pre = escape(f"{jobs[0]['title']} at {jobs[0]['company']}" + (f", and {n - 1} more" if n > 1 else ""))
     return f"""<!doctype html>
-<html><head><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head>
+<html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<title>{escape(st['brand_name'])}</title></head>
 <body style="margin:0;padding:0;background:{C['bg']}">
-<div style="padding:28px 18px;background:{C['bg']}">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{pre}{'&#847;&zwnj;&nbsp;' * 40}</div>
+<!-- Outlook for Windows ignores max-width on a div, so it gets a fixed-width table. -->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{C['bg']}" lang="en-GB" dir="ltr"><tr><td style="padding:28px 18px">
+<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <div style="max-width:600px;margin:0 auto">
   <div style="font:700 13px {M};color:{C['muted']}">{escape(st['brand_name'])}</div>
   <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} new job{'s' if n != 1 else ''} for you</h1>
@@ -490,7 +499,8 @@ def render(jobs, prefs, manage_url, st):
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
 </div>
-</div>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr></table>
 </body></html>"""
 
 
@@ -575,6 +585,9 @@ def preview(path, st):
     st = {**st, "coffee_url": st["coffee_url"] or "https://ko-fi.com/",
           "monthly_url": st["monthly_url"] or "https://ko-fi.com/"}
     html = render(jobs, prefs, st["site_url"].rstrip("/") + "/unsubscribe.html?token=preview", st)
+    # The sign-up page shows this file in a frame: links must open a new tab,
+    # not load inside the frame.
+    html = html.replace("<head>", '<head><base target="_blank">', 1)
     with open(path, "w", encoding="utf-8") as f:
         f.write(html)
     print(f"Wrote {path}")

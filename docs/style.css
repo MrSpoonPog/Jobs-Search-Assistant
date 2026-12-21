@@ -77,6 +77,9 @@ a:hover { text-decoration-thickness: 3px; }
 
 :focus { outline: none; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+/* Headings and blocks that get focus from code (to read out a result) are not
+   controls, so they get no ring: a ring would make them look pressable. */
+[tabindex="-1"]:focus-visible { outline: none; }
 
 .wrap { width: min(46rem, 100% - 40px); margin: 0 auto; }
 
@@ -174,8 +177,9 @@ details.more summary {
 details.more summary .sum { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 details.more summary:hover .sum { text-decoration-thickness: 3px; }
 details.more summary::-webkit-details-marker { display: none; }
-details.more summary::before { content: "+"; font-family: var(--mono); display: inline-block; width: 1ch; }
-details.more[open] summary::before { content: "−"; }
+/* The sign is drawn only: "/ ''" keeps screen readers from saying "plus". */
+details.more summary::before { content: "+"; content: "+" / ""; font-family: var(--mono); display: inline-block; width: 1ch; }
+details.more[open] summary::before { content: "−"; content: "−" / ""; }
 details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px solid var(--rule); }
 
 /* honeypot: hidden from people, visible to bots */
@@ -211,6 +215,7 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 
 .notice { margin-top: 18px; padding-left: 14px; border-left: 3px solid; font-size: 17px; display: none; }
 .notice.show { display: block; }
+.field > .notice { margin-top: 10px; }
 .notice.error { color: var(--error); }
 .notice.warn  { color: var(--warn); }
 

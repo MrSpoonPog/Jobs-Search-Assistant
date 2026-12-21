@@ -144,7 +144,7 @@
         <p>One short email with the best matches first. Each job says why it made the list.</p>
         <div class="sample-frame">
           <div class="sample-bar"><span>3 new matching jobs near Manchester or remote</span><span>Mon 07:47</span></div>
-          <iframe src="sample-email.html" title="Example job email" loading="lazy" sandbox="allow-same-origin" id="sample-frame"></iframe>
+          <iframe src="sample-email.html" title="Example job email" loading="lazy" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" id="sample-frame"></iframe>
         </div>
         <p class="caption">An example. The jobs and companies in it are made up.</p>
       </section>
@@ -201,20 +201,39 @@
       busy: "Lots of sign-ups right now. Try again in an hour.",
     };
 
+    const submitRow = form.querySelector(".submit-row");
+
+    // A problem with one field shows straight under that field, so it is in
+    // view on a phone and a screen reader reads it with the field.
     function showError(msg, field) {
+      clearError();
+      if (field) {
+        field.after(err);
+        field.setAttribute("aria-invalid", "true");
+        field.setAttribute("aria-describedby", "error");
+      } else {
+        submitRow.after(err);
+      }
       err.textContent = msg;
       err.classList.add("show");
-      if (field) { field.setAttribute("aria-invalid", "true"); field.focus(); }
+      if (field) field.focus();
+    }
+
+    function clearError() {
+      err.classList.remove("show");
+      form.querySelectorAll("[aria-invalid]").forEach((x) => {
+        x.removeAttribute("aria-invalid");
+        x.removeAttribute("aria-describedby");
+      });
     }
 
     form.addEventListener("input", (e) => {
-      e.target.removeAttribute("aria-invalid");
-      err.classList.remove("show");
+      if (e.target.getAttribute("aria-invalid") === "true") clearError();
     });
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      err.classList.remove("show");
+      clearError();
       const f = form.elements;
 
       const email = f.email.value.trim();
@@ -257,6 +276,7 @@
       } finally {
         btn.disabled = false;
         btn.textContent = "Send me jobs";
+        if (!form.hidden) btn.focus();   // a disabled button loses focus
       }
     });
   })();
