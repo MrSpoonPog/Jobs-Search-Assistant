@@ -43,9 +43,9 @@ import fetch as base
 from fetch import NOW, TIMEOUT, UA, clean, norm, parse_date
 
 DEFAULTS = {
-    "brand_name": "Job Search Assistant",
+    "brand_name": "Low Noise",
     "site_url": "https://mrspoonpog.github.io/Jobs-Search-Assistant",
-    "email_from": "Job Search Assistant <jobs@YOUR-DOMAIN.co.uk>",
+    "email_from": "Low Noise <jobs@YOUR-DOMAIN.co.uk>",
     "coffee_url": "",
     "monthly_url": "",
     "max_jobs_per_email": 12,

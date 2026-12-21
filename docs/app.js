@@ -4,9 +4,9 @@
 
   // Put the brand name everywhere it is asked for.
   document.querySelectorAll("[data-brand]").forEach((el) => {
-    el.textContent = cfg.brand || "Job Search Assistant";
+    el.textContent = cfg.brand || "Low Noise";
   });
-  if (cfg.brand) document.title = document.title.replace("Job Search Assistant", cfg.brand);
+  if (cfg.brand) document.title = document.title.replace("Low Noise", cfg.brand);
 
   document.querySelectorAll("[data-contact]").forEach((el) => {
     if (cfg.contactEmail) {

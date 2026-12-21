@@ -949,9 +949,9 @@
   },
   "subscribers": {
     "_note": "Settings for subscribers.py (people who signed up on the website). Your own internbot settings above are not used for them. See SUBSCRIBERS.md.",
-    "brand_name": "Job Search Assistant",
+    "brand_name": "Low Noise",
     "site_url": "https://mrspoonpog.github.io/Jobs-Search-Assistant",
-    "email_from": "Job Search Assistant <jobs@YOUR-DOMAIN.co.uk>",
+    "email_from": "Low Noise <jobs@YOUR-DOMAIN.co.uk>",
     "coffee_url": "",
     "monthly_url": "",
     "max_jobs_per_email": 12,

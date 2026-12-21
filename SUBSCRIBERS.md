@@ -1,4 +1,4 @@
-# Email sign-ups for other people
+# Low Noise: email sign-ups for other people
 
 This adds a public sign-up page. People tell you what they do, what jobs they
 want and where. Each person then gets their own job email, on the days they
@@ -68,7 +68,7 @@ in Supabase. The workflow only prints the first 3 letters of each email.
 
    ```sql
    select vault.create_secret('re_YOUR_KEY_HERE', 'resend_api_key');
-   update private.settings set value = 'Job Search Assistant <jobs@your-domain.co.uk>' where key = 'email_from';
+   update private.settings set value = 'Low Noise <jobs@your-domain.co.uk>' where key = 'email_from';
    ```
 
 ### 3. Ko-fi (optional support)
@@ -105,7 +105,7 @@ makerName: "Your first name",          // signs the "Why I made this" note
 
 | Key | What it does |
 |---|---|
-| `brand_name` | Name in the emails |
+| `brand_name` | Name in the emails (Low Noise). Change it in `docs/config.js` and the database too |
 | `site_url` | Address of the sign-up page, used for links |
 | `email_from` | Sender. Must use your verified Resend domain |
 | `coffee_url`, `monthly_url` | Support buttons in the emails. Empty hides them |

@@ -6,7 +6,7 @@
 // call subscribe, confirm and unsubscribe. NEVER put the service_role / secret
 // key in this file.
 window.JSA_CONFIG = {
-  brand: "Job Search Assistant",
+  brand: "Low Noise",
 
   supabaseUrl: "",       // e.g. "https://abcdxyz.supabase.co"
   supabaseAnonKey: "",   // Project Settings > API Keys > anon / publishable

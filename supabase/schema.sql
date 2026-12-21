@@ -1,5 +1,5 @@
 -- ============================================================================
--- Job Search Assistant: subscriber sign-ups
+-- Low Noise: subscriber sign-ups
 --
 -- Run this once in Supabase: Dashboard > SQL Editor > New query > paste > Run.
 -- It is safe to run again. It makes only what is missing and replaces the
@@ -39,8 +39,8 @@ create table if not exists private.settings (
 
 insert into private.settings (key, value) values
   ('site_url',   'https://mrspoonpog.github.io/Jobs-Search-Assistant'),
-  ('email_from', 'Job Search Assistant <jobs@YOUR-DOMAIN.co.uk>'),
-  ('brand_name', 'Job Search Assistant')
+  ('email_from', 'Low Noise <jobs@YOUR-DOMAIN.co.uk>'),
+  ('brand_name', 'Low Noise')
 on conflict (key) do nothing;
 
 
@@ -156,7 +156,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_brand text := coalesce(private.setting('brand_name'), 'Job Search Assistant');
+  v_brand text := coalesce(private.setting('brand_name'), 'Low Noise');
   v_link  text := rtrim(private.setting('site_url'), '/') || '/confirm.html?token=' || p_token;
   v_hi    text := case when coalesce(p_first_name, '') = '' then 'Hi'
                        else 'Hi ' || p_first_name end;
@@ -339,7 +339,8 @@ grant execute on function public.unsubscribe(uuid)            to anon, authentic
 --
 -- 2. Set your own values:
 --
---      update private.settings set value = 'Job Search Assistant <jobs@your-domain.co.uk>' where key = 'email_from';
+--      update private.settings set value = 'Low Noise <jobs@your-domain.co.uk>' where key = 'email_from';
+--      update private.settings set value = 'Low Noise' where key = 'brand_name';   -- the name in emails
 --      update private.settings set value = 'https://mrspoonpog.github.io/Jobs-Search-Assistant' where key = 'site_url';
 --
 -- To see whether confirmation emails went out:
