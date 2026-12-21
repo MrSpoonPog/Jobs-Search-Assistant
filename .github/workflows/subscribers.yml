@@ -1,0 +1,48 @@
+name: subscriber emails
+
+on:
+  schedule:
+    # 06:47 UTC = 06:47 GMT / 07:47 BST, every day. Each person's own
+    # frequency (weekdays, twice a week, weekly) is checked inside the script.
+    - cron: '47 6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: search and print, send nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read              # state lives in Supabase, nothing is committed
+
+concurrency:
+  group: subscriber-emails
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install -r requirements.txt
+
+      - name: Send subscriber digests
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
+          ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
+          REED_API_KEY: ${{ secrets.REED_API_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python subscribers.py --dry-run
+          else
+            python subscribers.py
+          fi

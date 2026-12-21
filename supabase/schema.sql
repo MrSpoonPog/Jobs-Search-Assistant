@@ -1,0 +1,348 @@
+-- ============================================================================
+-- Job Search Assistant: subscriber sign-ups
+--
+-- Run this once in Supabase: Dashboard > SQL Editor > New query > paste > Run.
+-- It is safe to run again. It makes only what is missing and replaces the
+-- functions with the latest version.
+--
+-- How it fits together:
+--   * The sign-up page (docs/index.html) calls public.subscribe() with the
+--     public "anon" key. That key can call 3 functions and nothing else.
+--   * subscribe() saves the details as PENDING and sends a confirmation email
+--     through Resend (pg_net does the HTTP call from inside the database).
+--   * The link in that email opens docs/confirm.html, which calls
+--     public.confirm_subscription(). Only then does the person get job emails.
+--   * subscribers.py (GitHub Actions, once a day) reads active subscribers with
+--     the SECRET service key and sends each person their own digest.
+--   * The unsubscribe link deletes the person's row and everything sent to them.
+--
+-- After you run this file, do the 2 steps at the bottom (Resend key, settings).
+-- ============================================================================
+
+create extension if not exists pg_net with schema extensions;
+
+create schema if not exists private;
+revoke all on schema private from public;
+revoke all on schema private from anon, authenticated;
+
+
+-- ----------------------------------------------------------------------------
+-- tables
+-- ----------------------------------------------------------------------------
+
+-- Settings that the confirmation email needs. Edit them in Table Editor
+-- (choose the "private" schema) or with the UPDATE statements at the bottom.
+create table if not exists private.settings (
+  key   text primary key,
+  value text not null
+);
+
+insert into private.settings (key, value) values
+  ('site_url',   'https://mrspoonpog.github.io/Jobs-Search-Assistant'),
+  ('email_from', 'Job Search Assistant <jobs@YOUR-DOMAIN.co.uk>'),
+  ('brand_name', 'Job Search Assistant')
+on conflict (key) do nothing;
+
+
+create table if not exists public.subscribers (
+  id              uuid primary key default gen_random_uuid(),
+  email           text not null unique,
+  status          text not null default 'pending'
+                    check (status in ('pending', 'active')),
+  prefs           jsonb,          -- live preferences (set on confirm)
+  pending_prefs   jsonb,          -- waiting for the person to click confirm
+  manage_token    uuid not null default gen_random_uuid(),  -- unsubscribe link
+  confirm_token   uuid,
+  confirm_sent_at timestamptz,
+  created_at      timestamptz not null default now(),
+  confirmed_at    timestamptz,
+  last_sent_at    timestamptz
+);
+
+create index if not exists subscribers_status_idx  on public.subscribers (status);
+create index if not exists subscribers_confirm_idx on public.subscribers (confirm_token);
+create index if not exists subscribers_manage_idx  on public.subscribers (manage_token);
+create index if not exists subscribers_sent_idx    on public.subscribers (confirm_sent_at);
+
+
+-- One row per job already emailed to a person, so nobody sees a job twice.
+create table if not exists public.sent_jobs (
+  subscriber_id uuid not null references public.subscribers (id) on delete cascade,
+  job_key       text not null,
+  sent_at       timestamptz not null default now(),
+  primary key (subscriber_id, job_key)
+);
+
+create index if not exists sent_jobs_sent_at_idx on public.sent_jobs (sent_at);
+
+
+-- Lock the tables. RLS on with NO policies means the public anon key cannot
+-- read or write a single row. Only the service key (GitHub Actions) and the
+-- functions below can.
+alter table public.subscribers enable row level security;
+alter table public.sent_jobs   enable row level security;
+alter table private.settings   enable row level security;
+
+revoke all on public.subscribers from anon, authenticated;
+revoke all on public.sent_jobs   from anon, authenticated;
+revoke all on private.settings   from anon, authenticated;
+
+
+-- ----------------------------------------------------------------------------
+-- private helpers (not reachable through the API)
+-- ----------------------------------------------------------------------------
+
+create or replace function private.setting(p_key text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select value from private.settings where key = p_key
+$$;
+
+
+-- HTML-escape text before it goes into an email.
+create or replace function private.h(t text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select replace(replace(replace(replace(replace(coalesce(t, ''),
+         '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;')
+$$;
+
+
+create or replace function private.send_email(p_to text, p_subject text,
+                                              p_html text, p_text text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_key text;
+begin
+  select decrypted_secret into v_key
+    from vault.decrypted_secrets
+   where name = 'resend_api_key';
+
+  if v_key is null then
+    raise exception 'resend_api_key is missing from Vault (see the bottom of schema.sql)';
+  end if;
+
+  -- pg_net queues this and sends it after the transaction commits.
+  perform net.http_post(
+    url     := 'https://api.resend.com/emails',
+    headers := jsonb_build_object('Authorization', 'Bearer ' || v_key,
+                                  'Content-Type',  'application/json'),
+    body    := jsonb_build_object('from',    private.setting('email_from'),
+                                  'to',      jsonb_build_array(p_to),
+                                  'subject', p_subject,
+                                  'html',    p_html,
+                                  'text',    p_text)
+  );
+end;
+$$;
+
+
+create or replace function private.send_confirm_email(p_to text, p_first_name text,
+                                                      p_token uuid, p_is_update boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_brand text := coalesce(private.setting('brand_name'), 'Job Search Assistant');
+  v_link  text := rtrim(private.setting('site_url'), '/') || '/confirm.html?token=' || p_token;
+  v_hi    text := case when coalesce(p_first_name, '') = '' then 'Hey'
+                       else 'Hey ' || p_first_name end;
+  v_line  text := case when p_is_update
+                       then 'Someone (hopefully you) asked to change your job alert settings. Tap below to apply the changes.'
+                       else 'One tap and you are in. After that, we send you jobs that fit what you told us.' end;
+  v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
+  v_html  text;
+  v_text  text;
+begin
+  v_html := format($html$
+<!doctype html>
+<html><body style="margin:0;padding:0;background:#0a1310">
+<div style="padding:32px 16px;background:#0a1310">
+  <div style="max-width:520px;margin:0 auto;background:#112019;border:1px solid #1d3428;border-radius:20px;padding:32px">
+    <div style="font:600 13px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8fe3b0">%1$s</div>
+    <div style="font:700 24px system-ui,sans-serif;color:#e3f1e8;margin:14px 0 8px">%2$s 👋</div>
+    <div style="font:16px/1.55 system-ui,sans-serif;color:#b9d3c4">%3$s</div>
+    <a href="%4$s" style="display:inline-block;margin:24px 0 8px;padding:13px 26px;border-radius:999px;background:#8fe3b0;color:#062014;font:700 15px system-ui,sans-serif;text-decoration:none">%5$s</a>
+    <div style="font:13px/1.5 system-ui,sans-serif;color:#5f8170;margin-top:22px">
+      The link works for 7 days. If you did not ask for this, ignore this email.
+      Nothing happens and we delete the details after 7 days.
+    </div>
+  </div>
+</div>
+</body></html>$html$,
+    private.h(v_brand), private.h(v_hi), private.h(v_line), private.h(v_link), private.h(v_btn));
+
+  v_text := v_hi || E',\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
+            E'\n\nThe link works for 7 days. If you did not ask for this, ignore this email.';
+
+  perform private.send_email(
+    p_to,
+    case when p_is_update then 'Confirm your new job alert settings'
+         else 'Confirm your job alerts' end,
+    v_html, v_text);
+end;
+$$;
+
+revoke all on all functions in schema private from public, anon, authenticated;
+
+
+-- ----------------------------------------------------------------------------
+-- public functions - the ONLY things the sign-up page can call
+-- ----------------------------------------------------------------------------
+
+create or replace function public.subscribe(p_email text, p_prefs jsonb,
+                                            p_website text default '')
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_email  text := lower(btrim(coalesce(p_email, '')));
+  v_token  uuid := gen_random_uuid();
+  v_row    public.subscribers;
+  v_recent integer;
+  v_name   text;
+begin
+  -- Honeypot. People never see the "website" field, bots fill it in.
+  -- Say "ok" so the bot learns nothing.
+  if coalesce(p_website, '') <> '' then
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if length(v_email) > 254 or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    return jsonb_build_object('ok', false, 'error', 'invalid_email');
+  end if;
+
+  if p_prefs is null or jsonb_typeof(p_prefs) <> 'object'
+     or length(p_prefs::text) > 4000
+     or coalesce(btrim(p_prefs ->> 'wants'), '') = '' then
+    return jsonb_build_object('ok', false, 'error', 'invalid_prefs');
+  end if;
+
+  -- Brake: stop a flood of sign-ups from using up the email quota.
+  select count(*) into v_recent
+    from public.subscribers
+   where confirm_sent_at > now() - interval '1 hour';
+  if v_recent >= 60 then
+    return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+
+  v_name := left(btrim(coalesce(p_prefs ->> 'first_name', '')), 40);
+
+  select * into v_row from public.subscribers where email = v_email for update;
+
+  if found then
+    -- Max one confirmation email per address every 10 minutes, so nobody can
+    -- use this form to spam someone else.
+    if v_row.confirm_sent_at > now() - interval '10 minutes' then
+      return jsonb_build_object('ok', true);
+    end if;
+
+    update public.subscribers
+       set pending_prefs   = p_prefs,
+           confirm_token   = v_token,
+           confirm_sent_at = now()
+     where id = v_row.id;
+
+    perform private.send_confirm_email(v_email, v_name, v_token, v_row.status = 'active');
+  else
+    insert into public.subscribers (email, pending_prefs, confirm_token, confirm_sent_at)
+    values (v_email, p_prefs, v_token, now());
+
+    perform private.send_confirm_email(v_email, v_name, v_token, false);
+  end if;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+
+create or replace function public.confirm_subscription(p_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_row public.subscribers;
+begin
+  update public.subscribers
+     set prefs           = coalesce(pending_prefs, prefs),
+         pending_prefs   = null,
+         status          = 'active',
+         confirmed_at    = coalesce(confirmed_at, now()),
+         confirm_token   = null
+   where confirm_token = p_token
+     and confirm_sent_at > now() - interval '7 days'
+  returning * into v_row;
+
+  if not found then
+    return jsonb_build_object('ok', false);
+  end if;
+
+  return jsonb_build_object(
+    'ok',         true,
+    'first_name', v_row.prefs ->> 'first_name',
+    'frequency',  v_row.prefs ->> 'frequency',
+    'manage',     v_row.manage_token);
+end;
+$$;
+
+
+-- Unsubscribing deletes the person completely (sent_jobs goes with it).
+create or replace function public.unsubscribe(p_token uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from public.subscribers where manage_token = p_token;
+  return jsonb_build_object('ok', found);
+end;
+$$;
+
+
+revoke all on function public.subscribe(text, jsonb, text)  from public;
+revoke all on function public.confirm_subscription(uuid)    from public;
+revoke all on function public.unsubscribe(uuid)             from public;
+grant execute on function public.subscribe(text, jsonb, text) to anon, authenticated;
+grant execute on function public.confirm_subscription(uuid)   to anon, authenticated;
+grant execute on function public.unsubscribe(uuid)            to anon, authenticated;
+
+
+-- ============================================================================
+-- AFTER YOU RUN THE FILE ABOVE, do these 2 steps in a NEW query.
+-- Do not save your real key in this file - the repo is public.
+--
+-- 1. Store your Resend API key in Vault (encrypted):
+--
+--      select vault.create_secret('re_YOUR_KEY_HERE', 'resend_api_key');
+--
+--    To change it later:
+--      select vault.update_secret(
+--        (select id from vault.secrets where name = 'resend_api_key'),
+--        're_NEW_KEY');
+--
+-- 2. Set your own values:
+--
+--      update private.settings set value = 'Job Search Assistant <jobs@your-domain.co.uk>' where key = 'email_from';
+--      update private.settings set value = 'https://mrspoonpog.github.io/Jobs-Search-Assistant' where key = 'site_url';
+--
+-- To see whether confirmation emails went out:
+--      select id, status_code, content from net._http_response order by id desc limit 10;
+-- ============================================================================

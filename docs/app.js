@@ -1,0 +1,56 @@
+// Shared code for the sign-up pages.
+(function () {
+  const cfg = window.JSA_CONFIG || {};
+
+  // Put the brand name everywhere it is asked for.
+  document.querySelectorAll("[data-brand]").forEach((el) => {
+    el.textContent = cfg.brand || "Job Search Assistant";
+  });
+  if (cfg.brand) document.title = document.title.replace("Job Search Assistant", cfg.brand);
+
+  document.querySelectorAll("[data-contact]").forEach((el) => {
+    if (cfg.contactEmail) {
+      el.innerHTML = "";
+      const a = document.createElement("a");
+      a.href = "mailto:" + cfg.contactEmail;
+      a.textContent = cfg.contactEmail;
+      el.appendChild(a);
+    }
+  });
+
+  // Support buttons: hide each one that has no link, hide the card if both empty.
+  document.querySelectorAll("[data-support]").forEach((card) => {
+    let shown = 0;
+    card.querySelectorAll("[data-link]").forEach((a) => {
+      const url = cfg[a.dataset.link];
+      if (url) { a.href = url; shown++; } else { a.hidden = true; }
+    });
+    if (!shown && !card.hasAttribute("data-keep")) card.hidden = true;
+  });
+
+  function headers() {
+    const key = cfg.supabaseAnonKey || "";
+    const h = { "Content-Type": "application/json", apikey: key };
+    // Old-style anon keys are JWTs (start with "eyJ") and also go in
+    // Authorization. New "sb_publishable_" keys go in apikey only.
+    if (key.startsWith("eyJ")) h.Authorization = "Bearer " + key;
+    return h;
+  }
+
+  // Call one of the 3 public database functions.
+  async function rpc(name, body) {
+    if (!cfg.supabaseUrl) throw new Error("not_configured");
+    const res = await fetch(cfg.supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + name, {
+      method: "POST", headers: headers(), body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error("http_" + res.status);
+    return res.json();
+  }
+
+  function token() {
+    const t = new URLSearchParams(location.search).get("token") || "";
+    return /^[0-9a-f-]{36}$/i.test(t) ? t : "";
+  }
+
+  window.JSA = { cfg, rpc, token, configured: Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey) };
+})();

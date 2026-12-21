@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confirm - Job Search Assistant</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#0a1310">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232b5a42'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%238fe3b0'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Job Search Assistant</span></a>
+      <a class="top-link" href="privacy.html">Privacy</a>
+    </header>
+    <main style="padding-top:40px">
+      <div class="card">
+        <div class="done" id="wait">
+          <div class="big" aria-hidden="true">⏳</div>
+          <h2>One second…</h2>
+          <p>Confirming your email.</p>
+        </div>
+        <div class="done" id="ok" hidden>
+          <div class="big" aria-hidden="true">🌿</div>
+          <h2 id="ok-title">You are in</h2>
+          <p id="ok-text">Your first email comes with the next morning run. After that we only email when we find something new.</p>
+        </div>
+        <div class="done" id="bad" hidden>
+          <div class="big" aria-hidden="true">🍂</div>
+          <h2>That link did not work</h2>
+          <p>It may be more than 7 days old, or you already used it. Fill in the form again and we will send you a new one.</p>
+          <p style="margin-top:20px"><a class="btn" href="./">Back to the form</a></p>
+        </div>
+      </div>
+      <aside class="card support" data-support>
+        <div class="cup" aria-hidden="true">☕</div>
+        <div>
+          <h3>Fancy keeping it free?</h3>
+          <p>If this helps you find something, a coffee or £1 a month keeps it running. Optional, always. You get the same emails either way.</p>
+        </div>
+        <div class="buttons">
+          <a class="btn" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
+          <a class="btn ghost" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">£1 a month</a>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span data-brand>Job Search Assistant</span> · <a href="./">Home</a> · <a href="privacy.html">Privacy</a>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script>
+  (async function () {
+    const show = (id) => ["wait", "ok", "bad"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+    const t = JSA.token();
+    if (!t) return show("bad");
+    if (!JSA.configured) {
+      document.getElementById("ok-title").textContent = "Preview mode";
+      document.getElementById("ok-text").textContent = "The database is not connected yet, so nothing was confirmed.";
+      return show("ok");
+    }
+    try {
+      const res = await JSA.rpc("confirm_subscription", { p_token: t });
+      if (!res.ok) return show("bad");
+      const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
+      if (res.first_name) document.getElementById("ok-title").textContent = "You are in, " + res.first_name;
+      if (often) document.getElementById("ok-text").textContent =
+        "Your first email comes with the next morning run. After that we check " + often + " and only email when we find something new.";
+      show("ok");
+    } catch (e) { show("bad"); }
+  })();
+  </script>
+</body>
+</html>

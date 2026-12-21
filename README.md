@@ -7,6 +7,9 @@ new appears.
 No scraping. Every source is an official JSON API or a documented applicant
 tracking system feed, so nothing breaks when a careers page gets redesigned.
 
+**Want other people to get job emails too?** See [SUBSCRIBERS.md](SUBSCRIBERS.md)
+for the public sign-up page.
+
 **New here? Read [USER_GUIDE.md](USER_GUIDE.md).** It covers setup, daily use,
 tuning and troubleshooting in full. This README is the short version.
 
