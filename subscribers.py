@@ -25,6 +25,7 @@ See SUBSCRIBERS.md for setup.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -34,6 +35,7 @@ import time
 from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr, formatdate, make_msgid
 from html import escape, unescape
 from urllib.parse import quote
 
@@ -65,8 +67,15 @@ LEVEL_WORDS = {
     "senior": ["senior", "snr", "sr", "lead", "principal", "staff", "head of",
                "manager"],
 }
-SENIOR = ["senior", "snr", "sr", "lead", "principal", "staff", "head of", "head",
-          "director", "chief", "vp", "vice president", "manager", "architect"]
+# Always senior, unless the person asked for that word ("head chef").
+SENIOR = ["senior", "snr", "sr", "principal", "head of", "head",
+          "director", "chief", "vp", "vice president"]
+# Senior, unless the title also says it is an entry job ("Trainee Store Manager",
+# "Graduate Architect") or the person asked for that word.
+SENIOR_SOFT = ["lead", "manager", "architect", "staff engineer", "staff scientist",
+               "staff software engineer"]
+ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "apprenticeship", "junior",
+              "intern", "internship", "placement", "entry level", "entry-level"]
 
 # Which weekdays each frequency goes out on (Monday = 0).
 SEND_DAYS = {"daily": {0, 1, 2, 3, 4}, "twice_weekly": {0, 3}, "weekly": {0}}
@@ -135,6 +144,11 @@ class DB:
                          data=json.dumps({"last_checked_at": NOW.isoformat()}))
         return bool(rows)
 
+    def unmark_checked(self, sub_id, old):
+        """Put last_checked_at back after a failed send: try again next run."""
+        self._req("PATCH", f"subscribers?id=eq.{sub_id}",
+                  data=json.dumps({"last_checked_at": old}))
+
     def record_sent(self, sub_id, keys):
         self._req("PATCH", f"subscribers?id=eq.{sub_id}",
                   headers={"Prefer": "return=minimal"},
@@ -158,6 +172,13 @@ class DB:
 # preferences - never trust what came in from the public form
 # ----------------------------------------------------------------------------
 
+def want_core(w):
+    """ "marketing jobs", "jobs in marketing", "a role as a nurse" -> the job
+    itself. Every word must be in the ad, and ads rarely say "jobs"."""
+    w = re.sub(r"^(?:an?\s+)?(?:jobs?|roles?|positions?|vacanc(?:y|ies))\s+(?:in|as)\s+(?:an?\s+)?", "", w.strip(), flags=re.I)
+    return re.sub(r"\s+(?:jobs?|roles?|positions?|vacanc(?:y|ies))$", "", w, flags=re.I).strip()
+
+
 def clean_prefs(p):
     p = p if isinstance(p, dict) else {}
 
@@ -168,7 +189,8 @@ def clean_prefs(p):
         v = str(p.get(key) or "")
         return v if v in allowed else default
 
-    wants = [w.strip() for w in re.split(r"[,;/\n]| or ", text("wants", 200)) if len(w.strip()) > 1][:3]
+    wants = [want_core(w) for w in re.split(r"[,;/\n]| or ", text("wants", 200))]
+    wants = [w for w in wants if len(w) > 1][:3]
     skills = [s.strip() for s in re.split(r"[,;\n]", text("skills", 200)) if len(s.strip()) > 1][:10]
     try:
         radius = max(1, min(int(p.get("radius") or 10), 50))
@@ -222,6 +244,7 @@ class Searcher:
     def __init__(self, limit, max_days):
         self.cache = {}
         self.calls = {"adzuna": 0, "reed": 0}
+        self.answered = 0
         self.limit = limit
         self.max_days = max_days
         self.adzuna = (os.getenv("ADZUNA_APP_ID"), os.getenv("ADZUNA_APP_KEY"))
@@ -234,16 +257,22 @@ class Searcher:
         return not live or all(n >= self.limit for n in live)
 
     def search(self, phrase, where, radius, remote=False):
+        """Job ads from both boards. Counts in self.answered how many searches
+        got an answer from at least one board, so a run where every board
+        failed is not taken as "no new job ads"."""
         key = (norm(phrase), norm(where), radius, remote)
         if key not in self.cache:
-            self.cache[key] = self._adzuna(phrase, where, radius, remote) + \
-                              self._reed(phrase, where, radius, remote)
-        return self.cache[key]
+            a = self._adzuna(phrase, where, radius, remote)
+            r = self._reed(phrase, where, radius, remote)
+            self.cache[key] = ((a or []) + (r or []), a is not None or r is not None)
+        jobs, ok = self.cache[key]
+        self.answered += ok
+        return jobs
 
     def _adzuna(self, phrase, where, radius, remote):
         app_id, app_key = self.adzuna
         if not (app_id and app_key) or self.calls["adzuna"] >= self.limit:
-            return []
+            return None
         params = {"app_id": app_id, "app_key": app_key, "results_per_page": 50,
                   "what": f"{phrase} remote" if remote else phrase,
                   "max_days_old": self.max_days, "sort_by": "date",
@@ -255,7 +284,7 @@ class Searcher:
         r = base.get("https://api.adzuna.com/v1/api/jobs/gb/search/1", params=params)
         time.sleep(1)
         if not r or r.status_code != 200:
-            return []
+            return None
         out = []
         for j in r.json().get("results", []):
             job = base.mk(j.get("title"), clean((j.get("company") or {}).get("display_name")) or "Unknown",
@@ -263,6 +292,11 @@ class Searcher:
                           parse_date(j.get("created")), "adzuna", None, j.get("description"))
             job["salary_min"] = j.get("salary_min")
             job["salary_max"] = j.get("salary_max")
+            # Adzuna guesses a salary for ads that give none, and marks the guess
+            # with salary_is_predicted. A guess is not the employer's offer: do not
+            # show it and do not use it to drop an ad.
+            if str(j.get("salary_is_predicted", "")).strip().lower() in ("1", "true"):
+                job["salary_min"] = job["salary_max"] = None
             job["types"] = {j.get("contract_time"), j.get("contract_type")} - {None}
             job["remote"] = remote
             out.append(tidy(job))
@@ -270,7 +304,7 @@ class Searcher:
 
     def _reed(self, phrase, where, radius, remote):
         if not self.reed or self.calls["reed"] >= self.limit:
-            return []
+            return None
         params = {"keywords": f"{phrase} remote" if remote else phrase, "resultsToTake": 100}
         if where and not remote:
             params.update({"locationName": where, "distanceFromLocation": radius})
@@ -279,10 +313,10 @@ class Searcher:
             r = requests.get("https://www.reed.co.uk/api/1.0/search", auth=(self.reed, ""),
                              headers=UA, timeout=TIMEOUT, params=params)
         except requests.RequestException:
-            return []
+            return None
         time.sleep(1)
         if r.status_code != 200:
-            return []
+            return None
         out = []
         for j in r.json().get("results", []):
             # Reed dates are dd/mm/yyyy - parse_date would read them wrongly.
@@ -360,11 +394,15 @@ def score(job, prefs):
     if not best:
         return None, None
     pts += best
-    why.append({45: "title match", 28: "close title match", 12: "mentioned in the description"}[best])
+    why.append({45: "title match", 28: "close title match", 12: "match in the text"}[best])
 
     # 2. Level fit.
     level = prefs["level"]
-    senior_title = base.word_hit(SENIOR, title)
+    asked = " ".join(norm(w) for w in prefs["wants"])
+    hard = [w for w in SENIOR if not base.word_hit([w], asked)]
+    soft = [w for w in SENIOR_SOFT if not base.word_hit([w], asked)]
+    senior_title = base.word_hit(hard, title) or (
+        base.word_hit(soft, title) and not base.word_hit(ENTRY_MARK, title))
     if level in ("intern", "entry", "junior") and senior_title:
         return None, None
     if level == "intern" and not base.word_hit(LEVEL_WORDS["intern"], title):
@@ -489,10 +527,13 @@ def render(jobs, prefs, manage_url, st):
         posted = parse_date(j.get("posted"))
         days = max(0, (NOW - posted).days) if posted else None
         age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
-        meta = " · ".join(escape(x) for x in (j["company"], j["location"], age) if x and x not in HIDE)
+        nowrap = lambda x: f'<span style="white-space:nowrap">{x}</span>'
+        meta = " · ".join(nowrap(escape(x)) if x == age else escape(x)
+                          for x in (j["company"], j["location"], age) if x and x not in HIDE)
         new = (f'<span style="font:700 12px {M};color:{C["lime"]};letter-spacing:.06em">NEW</span>&nbsp; '
                if days is not None and days <= 2 else "")
-        why = escape(" · ".join(w for w in j["why"][:4] if w != "new"))
+        why = " · ".join(nowrap(escape(w)) if w.startswith("£") else escape(w)
+                         for w in j["why"][:4] if w != "new")
         url = escape(j["url"], quote=True)
         rows.append(f"""
 <tr><td style="padding:20px 0;border-top:1px solid {C['rule']};word-wrap:break-word">
@@ -520,6 +561,8 @@ def render(jobs, prefs, manage_url, st):
 <html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<style>a[x-apple-data-detectors]{{color:inherit!important;text-decoration:none!important;font:inherit!important}}</style>
 <title>{escape(st['brand_name'])}</title></head>
 <body style="margin:0;padding:0;background:{C['bg']}">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{pre}{'&#847;&zwnj;&nbsp;' * 40}</div>
@@ -529,14 +572,14 @@ def render(jobs, prefs, manage_url, st):
 <div style="max-width:600px;margin:0 auto">
   <div style="font:700 13px {M};color:{C['muted']}">{escape(st['brand_name'])}</div>
   <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} new job ad{'s' if n != 1 else ''} for you</h1>
-  <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. The best ads are at the top.</p>
+  <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. The best job ads are at the top.</p>
   <table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
   </p>{support}
-  <p style="font:15px/1.7 {F};color:{C['muted']};margin:28px 0 0">
+  <p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.<br>
-    <a href="{site}/" style="color:{C['text']};text-decoration:underline">Change your settings</a> ·
+    <a href="{site}/" style="color:{C['text']};text-decoration:underline">Change your settings</a><br>
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
 </div>
@@ -549,10 +592,12 @@ def subject_line(jobs, prefs):
     n = len(jobs)
     what = prefs["wants"][0] if len(prefs["wants"]) == 1 else "matching"
     what = re.sub(r"\s+jobs?$", "", what, flags=re.I)       # "marketing jobs" -> "marketing"
+    if len(what) > 30:
+        what = "matching"
     where = f" near {prefs['location']}" if prefs["location"] else ""
     if prefs["remote"]:
         where += " or remote" if prefs["location"] else ", remote included"
-    return f"{n} new {what} job ad{'s' if n != 1 else ''}{where}"
+    return f"{n} new {what} job ad{'s' if n != 1 else ''}{where} · {NOW:%a} {NOW.day} {NOW:%b}"
 
 
 def render_text(jobs, prefs, manage_url, st):
@@ -561,7 +606,7 @@ def render_text(jobs, prefs, manage_url, st):
     hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
     where = (prefs["location"] or "anywhere in the UK") + (" and remote" if prefs["remote"] else "")
     lines = [f"{hi}, {n} new job ad{'s' if n != 1 else ''} for you",
-             f"{', '.join(prefs['wants'])} - {where}. The best ads are at the top.", ""]
+             f"{', '.join(prefs['wants'])} - {where}. The best job ads are at the top.", ""]
     for j in jobs:
         posted = parse_date(j.get("posted"))
         days = max(0, (NOW - posted).days) if posted else None
@@ -571,21 +616,38 @@ def render_text(jobs, prefs, manage_url, st):
         lines += [f"  {why}"] if why else []
         lines += [f"  {j['url']}", ""]
     site = st["site_url"].rstrip("/") + "/"
-    lines += ["Apply early. Many employers read applications as they arrive.", "",
-              f"You get this because you signed up at {st['brand_name']}.",
+    lines += ["Apply early. Many employers read applications as they arrive.", ""]
+    support = [f"{t}: {u}" for u, t in ((st["coffee_url"], "Buy me a coffee"), (st["monthly_url"], "Give £1 a month")) if u]
+    if support:
+        lines += ["One person runs this for free. If it helps you, you can support it. It is optional."] + support + [""]
+    lines += [f"You get this because you signed up at {st['brand_name']}.",
               f"Change your settings: {site}",
               f"Unsubscribe and delete my details: {manage_url}"]
     return "\n".join(lines)
 
 
-def send(to, subject, html, text, manage_url, st):
+class SendLimit(Exception):
+    """The email service says no more emails for now (Resend 429)."""
+
+
+def send(to, subject, html, text, manage_url, st, once_key=""):
     headers = {"List-Unsubscribe": f"<{manage_url}>"}
     key = os.getenv("RESEND_API_KEY")
     if key:
-        r = requests.post("https://api.resend.com/emails", timeout=TIMEOUT,
-                          headers={"Authorization": f"Bearer {key}"},
-                          json={"from": st["email_from"], "to": [to], "subject": subject,
-                                "html": html, "text": text, "headers": headers})
+        auth = {"Authorization": f"Bearer {key}"}
+        if once_key:
+            # If a send times out but did go out, a retry with the same key
+            # does not send it again (Resend keeps the key for 24 hours).
+            auth["Idempotency-Key"] = once_key
+        for attempt in (1, 2):
+            r = requests.post("https://api.resend.com/emails", timeout=TIMEOUT, headers=auth,
+                              json={"from": st["email_from"], "to": [to], "subject": subject,
+                                    "html": html, "text": text, "headers": headers})
+            if r.status_code != 429:
+                break
+            time.sleep(2)                    # 2 a second is the limit: wait once
+        if r.status_code == 429:
+            raise SendLimit(r.text[:200])
         if r.status_code >= 300:
             raise RuntimeError(f"Resend {r.status_code}: {r.text[:200]}")
         return
@@ -594,7 +656,9 @@ def send(to, subject, html, text, manage_url, st):
     if not (user and pw):
         raise RuntimeError("no RESEND_API_KEY and no SMTP_USER / SMTP_PASS")
     msg = MIMEMultipart("alternative")
-    msg["Subject"], msg["From"], msg["To"] = subject, user, to
+    msg["Subject"], msg["From"], msg["To"] = subject, formataddr((st["brand_name"], user)), to
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=user.split("@")[-1])
     msg["List-Unsubscribe"] = headers["List-Unsubscribe"]
     msg.attach(MIMEText(text, "plain"))
     msg.attach(MIMEText(html, "html"))
@@ -651,7 +715,12 @@ def run_one(sub, db, searcher, st, args, who):
     if not prefs["wants"] or not (args.force or is_due(sub, prefs)):
         return "skip"
 
+    searcher.answered = 0
     found = jobs_for(prefs, searcher)
+    if not searcher.answered:
+        # Every board failed or had no budget: this is not "no new job ads".
+        print(f"  {who:<5} no job board answered - try again next run")
+        return "failed"
     already = db.sent_keys(sub["id"])
     jobs = pick_jobs(found, prefs, already, int(st["max_jobs_per_email"]), int(st["min_score"]))
     print(f"  {who:<5} {len(found):>4} found, {len(jobs):>2} to send")
@@ -672,10 +741,18 @@ def run_one(sub, db, searcher, st, args, who):
         return "nothing"
 
     manage = st["site_url"].rstrip("/") + f"/unsubscribe.html?token={sub['manage_token']}"
+    once = hashlib.sha256(f"{sub['id']}|{'|'.join(sorted(j['key'] for j in jobs))}".encode()).hexdigest()
     try:
         send(sub["email"], subject_line(jobs, prefs), render(jobs, prefs, manage, st),
-             render_text(jobs, prefs, manage, st), manage, st)
+             render_text(jobs, prefs, manage, st), manage, st, once_key=once)
     except Exception as e:                                       # noqa: BLE001
+        # Not sent, so not checked: this person goes first on the next run.
+        try:
+            db.unmark_checked(sub["id"], sub.get("last_checked_at"))
+        except Exception:                                        # noqa: BLE001
+            pass
+        if isinstance(e, SendLimit):
+            raise
         print(f"  ! send failed for {who}: {safe(e)}")
         return "failed"
     time.sleep(0.6)                          # Resend free tier: 2 requests a second
@@ -726,6 +803,11 @@ def main():
             break
         try:
             result = run_one(sub, db, searcher, st, args, who)
+        except SendLimit as e:
+            failed += 1
+            print(f"  ! the email service limit is reached ({safe(e)[:80]}) - "
+                  "the people not emailed go first on the next run")
+            break
         except Exception as e:                                   # noqa: BLE001
             # One bad row or one failed request must not stop everyone else.
             result = "failed"

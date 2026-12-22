@@ -9,6 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <noscript><style>#ask, [data-support] { display: none; }</style></noscript>
 </head>
 <body>
   <div class="wrap">
@@ -17,14 +18,27 @@
       <nav aria-label="Page"><a href="privacy.html">Privacy</a></nav>
     </header>
     <main class="page">
-      <div id="wait">
-        <h1>One second…</h1>
-        <p>Confirming your email.</p>
+      <noscript>
+        <h1>Allow JavaScript to confirm</h1>
+        <p>This page needs JavaScript to confirm your email. Allow JavaScript in your browser. Then open the link in the email again. Until you confirm, I do not send you job ads.</p>
+      </noscript>
+      <div id="ask">
+        <h1>One more step</h1>
+        <p>Press the button to confirm your email. If you sent new settings, the button applies them.</p>
+        <button class="btn" type="button" id="go">Confirm</button>
       </div>
       <div id="ok" hidden>
         <h1 id="ok-title">Confirmed</h1>
         <p id="ok-text">I check for new job ads early in the morning (UK time), on the days you chose. If you are new, I also check at my next run. If I find new job ads, I email you. If I find none, I send nothing.</p>
         <p><a href="./">Back to the home page</a></p>
+        <section class="support" data-support aria-labelledby="support-h" style="margin-top:48px">
+          <h2 id="support-h">Help keep it free</h2>
+          <p>If this helps you find a job, a coffee or £1 a month keeps it going. It is optional, and everyone gets the same emails.</p>
+          <div class="buttons">
+            <a class="btn alt" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
+            <a class="btn alt" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">Give £1 a month</a>
+          </div>
+        </section>
       </div>
       <div id="bad" hidden>
         <h1>That link did not work</h1>
@@ -36,16 +50,6 @@
         <p>Your link can still work. Nothing has changed yet. Try again in a minute.</p>
         <button class="btn" type="button" id="retry">Try again</button>
       </div>
-      <div style="margin-top:48px">
-      <section class="support" data-support aria-labelledby="support-h">
-        <h2 id="support-h">Help keep it free</h2>
-        <p>If this helps you find a job, a coffee or £1 a month keeps it going. It is optional, and everyone gets the same emails.</p>
-        <div class="buttons">
-          <a class="btn alt" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
-          <a class="btn alt" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">Give £1 a month</a>
-        </div>
-      </section>
-      </div>
     </main>
     <footer>
       <span data-brand>Low Noise</span> · <a href="./">Home</a> · <a href="privacy.html">Privacy</a>
@@ -55,33 +59,51 @@
   <script src="config.js"></script>
   <script src="app.js"></script>
   <script>
-  (async function () {
+  (function () {
     // Show one block and move focus to its heading, so a screen reader reads the result.
     const show = (id) => {
-      ["wait", "ok", "bad", "fail"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+      ["ask", "ok", "bad", "fail"].forEach((x) => (document.getElementById(x).hidden = x !== id));
       const h = document.querySelector("#" + id + " h1");
       h.tabIndex = -1;
       h.focus();
     };
-    document.getElementById("retry").addEventListener("click", () => location.reload());
+    const go = document.getElementById("go");
     const t = JSA.token();
     if (!t) return show("bad");
-    if (!JSA.configured) {
-      document.getElementById("ok-title").textContent = "Preview mode";
-      document.getElementById("ok-text").textContent = "The database is not connected yet, so nothing was confirmed.";
-      return show("ok");
+
+    // Nothing happens until the person presses the button.
+    async function confirm(e) {
+      const btn = e.currentTarget, label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Confirming…";
+      try {
+        await send();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
     }
-    try {
-      const res = await JSA.rpc("confirm_subscription", { p_token: t });
-      if (!res.ok) return show("bad");
-      const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
-      if (res.first_name) document.getElementById("ok-title").textContent = "Confirmed. Thank you, " + res.first_name;
-      if (often) document.getElementById("ok-text").textContent =
-        "I check for new job ads " + often + ", early in the morning (UK time). If you are new, I also check at my next run. If I find new job ads, I email you. If I find none, I send nothing.";
-      show("ok");
-    } catch (e) {
-      // A failed request is not a dead link: the link can still work.
-      show("fail");
+    go.addEventListener("click", confirm);
+    document.getElementById("retry").addEventListener("click", confirm);
+
+    async function send() {
+      if (!JSA.configured) {
+        document.getElementById("ok-title").textContent = "Preview mode";
+        document.getElementById("ok-text").textContent = "The database is not connected yet, so nothing was confirmed.";
+        return show("ok");
+      }
+      try {
+        const res = await JSA.rpc("confirm_subscription", { p_token: t });
+        if (!res.ok) return show("bad");
+        const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
+        if (res.first_name) document.getElementById("ok-title").textContent = "Confirmed. Thank you, " + res.first_name;
+        if (often) document.getElementById("ok-text").textContent =
+          "I check for new job ads " + often + ", early in the morning (UK time). If you are new, I also check at my next run. If I find new job ads, I email you. If I find none, I send nothing.";
+        show("ok");
+      } catch (e) {
+        // A failed request is not a dead link: the link can still work.
+        show("fail");
+      }
     }
   })();
   </script>

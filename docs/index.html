@@ -4,11 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Low Noise - job ads that fit you, by email</title>
-  <meta name="description" content="Tell me what job you want and where. Twice a week, or as often as you choose, I email you only the job ads that fit, from Reed and Adzuna. It is free, it has no advertising, and I never share your email.">
+  <meta name="description" content="Tell me what job you want and where. On the days you choose, I email you only the new job ads that fit, from Reed and Adzuna. It is free, it has no advertising, and I never sell your email.">
   <meta name="theme-color" content="#1a2023">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <noscript><style>#signup, [data-support] { display: none; }</style></noscript>
 </head>
 <body>
   <div class="wrap">
@@ -23,11 +24,12 @@
     <main>
       <div class="intro">
         <h1>Get the job ads that fit you. Skip the rest.</h1>
-        <p class="lede">Tell me the job you want and where. Twice a week, or as often as you choose, I email you only the job ads that fit, from <strong>Reed and Adzuna</strong>. It is free, it has no advertising, and I never share your email.</p>
+        <p class="lede">Tell me the job you want and where. On the days you choose, I email you only the new job ads that fit, from <strong>Reed and Adzuna</strong>. It is free, it has no advertising, and I never sell your email.</p>
       </div>
 
       <div class="signup" id="signup-area">
-        <form id="signup" novalidate>
+        <noscript><p class="notice warn show">This form works only with JavaScript. Allow JavaScript in your browser. Then open this page again.</p></noscript>
+        <form id="signup" method="post" novalidate>
           <div class="field">
             <label for="email">Your email</label>
             <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com">
@@ -85,7 +87,7 @@
                 </select>
               </div>
               <div class="field">
-                <label for="skills">Skills or tools <span class="hint">(ads that mention them go higher in the list)</span></label>
+                <label for="skills">Skills or tools <span class="hint">(job ads that mention them go higher in the list)</span></label>
                 <input id="skills" name="skills" type="text" maxlength="200" placeholder="Excel, Python, customer service">
               </div>
               <div class="field">
@@ -105,7 +107,7 @@
               <fieldset class="field options-group">
                 <legend class="label">Remote work</legend>
                 <div class="options">
-                  <label class="opt"><input type="checkbox" name="remote" id="remote"><span class="box"></span><span class="txt">Also send me ads for remote jobs in the UK</span></label>
+                  <label class="opt"><input type="checkbox" name="remote" id="remote"><span class="box"></span><span class="txt">Also send me job ads for remote work in the UK</span></label>
                 </div>
               </fieldset>
               <fieldset class="field options-group">
@@ -134,14 +136,16 @@
 
         <div class="done" id="done" hidden tabindex="-1">
           <h2>Check your inbox</h2>
-          <p>I sent you a link. <strong>Tap it to confirm</strong>, and I start to look for job ads at my next run, early in the morning (UK time).</p>
+          <p>I sent a link to <strong id="sent-to"></strong>. Open the link and press <strong>Confirm</strong>. Then I start to look for job ads at my next run, early in the morning (UK time).</p>
+          <p class="fine">Wrong address? <a href="./">Fill in the form again</a>.</p>
           <p class="fine">Nothing after a few minutes? Look in spam or promotions.</p>
+          <p class="fine">Did you send the form again in less than 10 minutes, or more than 3 times in 1 day? Then I did not send a new link, and I kept your earlier settings. Use the last link that I sent.</p>
         </div>
       </div>
 
       <section id="sample" aria-labelledby="sample-h">
         <h2 id="sample-h">What lands in your inbox</h2>
-        <p>You get one short email. The best job ads are at the top. Each ad shows why I chose it.</p>
+        <p>You get one short email. The best job ads are at the top. Each job ad shows why I chose it.</p>
         <div class="sample-frame">
           <div class="sample-bar"><span>3 new matching job ads near Manchester or remote</span><span>Mon 07:47</span></div>
           <iframe src="sample-email.html" title="Example job email" loading="lazy" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" id="sample-frame"></iframe>
@@ -152,8 +156,8 @@
       <section aria-labelledby="diff-h">
         <h2 id="diff-h">What makes it different</h2>
         <ul class="points">
-          <li><strong>Only close matches</strong>Each ad must contain all the words of a job you asked for, in the title or the text. Title matches count most when I sort the ads. If you choose internship, entry level or junior, I do not send ads for senior jobs.</li>
-          <li><strong>No repeats</strong>Once I send you an ad, I do not send it again for 90 days, even if a site posts it again.</li>
+          <li><strong>Only close matches</strong>Each job ad must contain all the words of a job you asked for, in the title or the text. Title matches count most when I sort the job ads. If you choose internship, entry level or junior, I do not send job ads for senior jobs.</li>
+          <li><strong>No repeats</strong>Once I send you a job ad, I do not send it again for 90 days, even if a site posts it again.</li>
           <li><strong>No new job ads, no email</strong>A quiet week means a quiet inbox.</li>
           <li><strong>Only the details I need</strong>I keep only the details I need to send your job emails. When you unsubscribe, I delete all of them.</li>
         </ul>
@@ -161,7 +165,7 @@
 
       <section class="note" aria-labelledby="note-h">
         <h2 id="note-h">Why I made this</h2>
-        <p>I built a small bot to find my own internship, because job sites sent me too many ads that did not fit. It worked, so now anyone can use it.</p>
+        <p>I built a small bot to find my own internship, because job sites sent me too many job ads that did not fit. It worked, so now anyone can use it.</p>
         <p class="sign">- <span data-maker>the maker</span></p>
       </section>
 
@@ -191,9 +195,12 @@
 
     // Size the sample email frame to its content, so it does not scroll inside.
     const frame = document.getElementById("sample-frame");
-    frame.addEventListener("load", () => {
-      try { frame.style.height = frame.contentDocument.documentElement.scrollHeight + "px"; } catch (e) {}
-    });
+    // body, not documentElement: the height of documentElement never gets smaller.
+    const size = () => {
+      try { frame.style.height = frame.contentDocument.body.scrollHeight + "px"; } catch (e) {}
+    };
+    frame.addEventListener("load", size);
+    window.addEventListener("resize", size);
 
     const MESSAGES = {
       invalid_email: "That email does not look right. Check it and try again.",
@@ -241,7 +248,11 @@
       if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
 
       // A text field, not type=number: the mouse wheel cannot change it by accident.
-      const salary = parseInt(f.min_salary.value.replace(/[£,\s]/g, ""), 10);
+      const raw = f.min_salary.value.replace(/[£,\s]/g, "").toLowerCase();
+      let salary = parseFloat(raw);
+      // "25k" and "25" both mean £25,000 a year.
+      if (/k/.test(raw) || (salary > 0 && salary < 1000)) salary = salary * 1000;
+      salary = Math.round(salary);
       const prefs = {
         first_name: f.first_name.value.trim().slice(0, 40),
         situation: f.situation.value,
@@ -270,6 +281,7 @@
         if (!res.ok) throw new Error(res.error || "unknown");
         form.hidden = true;
         const done = document.getElementById("done");
+        document.getElementById("sent-to").textContent = email;
         done.hidden = false;
         done.focus();
       } catch (ex) {

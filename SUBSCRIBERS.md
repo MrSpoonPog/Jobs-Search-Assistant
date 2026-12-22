@@ -53,28 +53,34 @@ shows an email address, the jobs a person wants, or the job titles found.
    **London (eu-west-2)** region.
 2. Go to **SQL Editor**, then **New query**. Paste all of
    [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
+   Supabase can warn "This query includes destructive operations". This is
+   because one line replaces an old function. Click **Run query**.
    If you ran an older copy of this file before, run the new one again. It
    adds the new columns and keeps your data.
 
    The file also gives the secret key access to the 2 tables. New Supabase
    projects do not do this by themselves. Without it, the daily run stops with
    `42501` or `permission denied for table subscribers`.
-3. Go to **Project Settings**, then **API Keys**. Use the **Publishable and
-   secret API keys** tab. (The old anon and service_role keys on the legacy
-   tab also work, but Supabase is retiring them.) Copy these:
-   - the **Project URL**
+3. Click **Connect** at the top of the project page. Copy the **Project URL**
+   (it starts with `https://` and ends with `.supabase.co`). Then go to
+   **Project Settings**, then **API Keys**. (The old anon and service_role
+   keys are behind "View legacy API keys". They also work, but Supabase is
+   retiring them.) Copy these:
    - the **publishable** key (`sb_publishable_...`). This one is public. It goes in `docs/config.js`.
    - the **secret** key (`sb_secret_...`). This one is **secret**. It goes only
-     in GitHub Secrets. Never put it in a file.
+     in GitHub Secrets. Never put it in a file. Click the eye icon to show it.
 
 ### 2. Resend (sending email)
 
 1. Buy a domain if you do not have one.
 2. Make a free account at resend.com. Go to **Domains**, add your domain and
    add the DNS records it shows you at your registrar. Wait for "Verified".
-3. Go to **API Keys** and make a key with "Sending access".
-4. Back in Supabase, open a **new** SQL query and run this with your real key.
-   Do not save the key in any file:
+3. Go to **API Keys**, then **Create API Key**, and choose "Sending access".
+   Copy the key now: Resend shows it only once. You need it in the next step
+   and in step 5.
+4. Back in Supabase, open a **new** SQL query. Change `re_YOUR_KEY_HERE` to
+   your Resend key and `your-domain.co.uk` to your domain. Then run it. Do not
+   save the key in any file:
 
    ```sql
    select vault.create_secret('re_YOUR_KEY_HERE', 'resend_api_key');
@@ -87,11 +93,17 @@ shows an email address, the jobs a person wants, or the job titles found.
    confirmation link uses the database value, and the job emails use
    `config.json`.
 
+   Run the `vault.create_secret` line only once: a second time fails with
+   `duplicate key`, and the other lines in that run do not save. To run the
+   block again, delete that line first. To change the key later, use the
+   `vault.update_secret` lines at the end of `schema.sql`.
+
 ### 3. Ko-fi (optional support)
 
 1. Make a Ko-fi page. Copy its link, for example `https://ko-fi.com/yourname`.
-2. For £1 a month, turn on monthly support or make a membership tier, and copy
-   that link too.
+2. For £1 a month, go to **Memberships**. Set the mode to **Membership
+   tiers**, make one £1 tier and publish it. Your link is
+   `https://ko-fi.com/yourname/tiers`.
 
 About the money:
 
@@ -129,6 +141,11 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `min_score` | Lowest score that gets sent (35 of 100) |
 | `max_days_old` | Ignore adverts older than this, on both boards (14). Reed adverts with no date are ignored too |
 | `max_calls_per_source` | Most Reed and most Adzuna calls in one run (120 each) |
+
+You must change 3 values in `config.json`: `email_from` (the same sender as
+in Supabase), `coffee_url` and `monthly_url` (the same links as in
+`docs/config.js`, or empty). Until you change `email_from`, every job email
+fails with "Resend 403". Keep the other values.
 
 Make these edits on the pull request branch before you merge, or on `main`
 after you merge.
@@ -228,11 +245,20 @@ Words of 4 letters or fewer must match a whole word, so "java" does not
 find "JavaScript" and "IT" does not find "Italian". Longer words can match
 the start of a word, so "admin" finds "Administrator".
 
+Words such as "jobs", "roles" and "vacancies" are taken out of the wanted
+job, so "marketing jobs" and "jobs in marketing" both search for "marketing".
+
 These remove a job: the wanted job is not in the title or description; a
-senior title for someone who wants internship, entry level or junior; no
+senior title for someone who wants internship, entry level or junior (a
+word that the person asked for, such as "staff nurse" or "head chef", does
+not count, and "manager", "lead" and "architect" do not count when the title
+also says "graduate", "trainee", "junior" or similar); no
 internship word in the title for someone who wants an internship; a known
 salary under their lowest; a known job type that is wrong; a remote result
 that does not say remote; an advert older than `max_days_old`.
+
+Adzuna guesses a salary for some ads that give none. I ignore a guessed
+salary: it does not show in the email, and it does not remove an ad.
 
 ---
 
@@ -247,7 +273,10 @@ that does not say remote; an advert older than `max_days_old`.
   and Reed developer pages.
 - **Resend free plan:** 100 emails a day, for job emails and confirmation
   emails together. That is about 50 daily subscribers, or more if most choose
-  twice a week or weekly.
+  twice a week or weekly. When Resend says the limit is reached, the run
+  stops sending. The people not emailed go first on the next run.
+- **Failures are tried again.** If a send fails, or no job board answers,
+  that person is not marked as checked, so the next run tries them again.
 - **GitHub stops idle schedules.** In a public repo, GitHub turns off
   scheduled workflows after 60 days with no activity in the repo. This
   workflow does not commit, and internbot commits only when it finds a new

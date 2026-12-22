@@ -190,11 +190,11 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  font: 700 19px/1 var(--read); letter-spacing: 0.01em; cursor: pointer;
+  font: 700 19px/1.2 var(--read); letter-spacing: 0.01em; cursor: pointer;
   color: var(--btn-ink); background: var(--btn); text-decoration: none;
   /* transparent border: invisible here, but Windows high contrast mode draws it,
      so a button still looks like a button there */
-  border: 2px solid transparent; border-radius: 6px; padding: 14px 26px;
+  border: 2px solid transparent; border-radius: 6px; padding: 12px 26px;
   box-shadow: 0 4px 0 var(--btn-edge);
   transition: transform 80ms ease, box-shadow 80ms ease, filter var(--fade);
 }
@@ -206,7 +206,7 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 .btn.alt {
   color: var(--head); background: transparent; border-color: var(--head);
   box-shadow: 0 4px 0 var(--btn-edge);
-  padding: 11px 20px; font-size: 17px;
+  padding: 9px 20px; font-size: 17px;
 }
 .btn.alt:hover { color: var(--strong); filter: none; border-color: var(--strong); }
 .btn.alt:active { box-shadow: 0 1px 0 var(--btn-edge); }
@@ -223,6 +223,7 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 .notice.warn  { color: var(--warn); }
 
 .done h2 { font-size: 34px; }
+.fine + .fine { margin-top: 10px; }
 
 [hidden] { display: none !important; }
 

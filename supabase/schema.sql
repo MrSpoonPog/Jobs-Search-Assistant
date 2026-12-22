@@ -194,11 +194,11 @@ declare
   -- "the link below" is true in both parts: a button in HTML, a link in text.
   v_line  text := case when p_is_update
                        then 'Someone asked to change the settings for your job emails. If this was you, use the link below to apply the new settings.'
-                       else 'Use the link below to confirm your email. After that, I send you new job ads that fit your settings, on the days you chose.' end;
+                       else 'Use the link below to confirm your email. After that, I check for new job ads on the days you chose. If I find job ads that fit your settings, I email them to you.' end;
   v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
   v_foot  text := case when p_is_update
-                       then 'The link works for 7 days. Did not ask for this? Ignore this email. Your current settings stay as they are.'
-                       else 'The link works for 7 days. Did not ask for this? Ignore this email. Nothing happens, and I delete the details after 7 days.' end;
+                       then 'The link works for 7 days. If you did not ask for this, ignore this email. Your current settings stay as they are.'
+                       else 'The link works for 7 days. If you did not ask for this, ignore this email. Nothing happens, and I delete the details after 7 days.' end;
   v_html  text;
   v_text  text;
 begin
@@ -209,6 +209,8 @@ begin
 <html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font:inherit!important}</style>
 <title>%1$s</title></head>
 <body style="margin:0;padding:0;background:#1a2023">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%7$s%8$s</div>
@@ -235,7 +237,7 @@ begin
     -- filler after the preview text, so the inbox does not run on into the body
     repeat('&#847;&zwnj;&nbsp;', 40));
 
-  v_text := v_head || E'\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
+  v_text := v_brand || E'\n\n' || v_head || E'\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
             E'\n\n' || v_foot;
 
   perform private.send_email(
