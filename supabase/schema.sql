@@ -211,11 +211,13 @@ declare
 begin
   -- Tables, not divs, for the width and the button: Outlook for Windows
   -- ignores max-width, and padding on a link. %7$s is the inbox preview text.
+  -- "light only" stops the Gmail apps' dark mode from changing the colours
+  -- (white text on the light green button). They ignore "dark".
   v_html := format($html$
 <!doctype html>
 <html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font:inherit!important}</style>
 <title>%1$s</title></head>

@@ -24,7 +24,8 @@
     <main>
       <div class="intro">
         <h1>Get the job ads that fit you. Skip the rest.</h1>
-        <p class="lede">Tell me the job you want and where. On the days you choose, I email you only the new job ads that fit, from <strong>Reed and Adzuna</strong>. It is free, it has no advertising, and I never sell your email.</p>
+        <p class="lede">Tell me the job you want and where. On Mondays and Thursdays, or on the days you choose, I email you only the new job ads that fit, from <strong>Reed and Adzuna</strong>.</p>
+        <p class="lede">It is free and has no advertising. Every job email has a link to stop them. I am one person, not a company, and I never sell your email.</p>
       </div>
 
       <div class="signup" id="signup-area">
@@ -136,10 +137,12 @@
 
         <div class="done" id="done" hidden tabindex="-1">
           <h2>Check your inbox</h2>
-          <p>I sent a link to <strong id="sent-to"></strong>. Open the link. Then press <strong>Confirm</strong> on that page. If you are new, I check for job ads at my first run after you press Confirm, early in the morning (UK time).</p>
+          <p>I sent a link to <strong id="sent-to"></strong>. Open the link. Then press <strong>Confirm</strong> on that page.</p>
+          <p>If you are new, I check for job ads at my first run after you press Confirm, early in the morning (UK time).</p>
           <p class="fine">Wrong address? <a href="./" id="again">Send the form again</a> with the correct address.</p>
           <p class="fine">Nothing after a few minutes? Look in spam or promotions.</p>
-          <p class="fine">Did you send the form again in less than 10 minutes, or more than 3 times in 1 day? Then I did not send a new link, and I kept your earlier settings. Use the last link that I sent. If you used it already, wait 10 minutes and send the form again. After 3 links in 1 day, wait 1 day.</p>
+          <p class="fine">Did you send the form again in less than 10 minutes, or more than 3 times in 1 day? Then I did not send a new link, and I kept your earlier settings. Use the last link that I sent.</p>
+          <p class="fine">If you used that link already, wait 10 minutes. After 3 links in 1 day, wait 1 day. Then send the form again.</p>
         </div>
       </div>
 
@@ -245,7 +248,10 @@
       const f = form.elements;
 
       const email = f.email.value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showError(MESSAGES.invalid_email, f.email);
+      // The same rule as the database (supabase/schema.sql, subscribe).
+      if (!/^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(email)) {
+        return showError(MESSAGES.invalid_email, f.email);
+      }
       if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
 
       // A text field, not type=number: the mouse wheel cannot change it by accident.
@@ -295,11 +301,13 @@
         done.hidden = false;
         done.focus();
       } catch (ex) {
-        showError(MESSAGES[ex.message] || "Something went wrong on my side. Try again in a minute.");
+        showError(MESSAGES[ex.message] || "Something went wrong on my side. Try again in a minute.",
+                  ex.message === "invalid_email" ? f.email : null);
       } finally {
         btn.disabled = false;
         btn.textContent = "Send me job ads";
-        if (!form.hidden) btn.focus();   // a disabled button loses focus
+        // A disabled button loses focus. Keep it on a field that has the error.
+        if (!form.hidden && document.activeElement !== f.email) btn.focus();
       }
     });
   })();

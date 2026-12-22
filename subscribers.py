@@ -649,10 +649,12 @@ def render(jobs, prefs, manage_url, st, email=""):
     top = jobs[0]
     pre = escape(top["title"] + (f" at {top['company']}" if top["company"] not in HIDE else "")
                  + (f", and {n - 1} more" if n > 1 else ""))
+    # "light only" stops the Gmail apps' dark mode from changing these colours.
+    # They ignore "dark". Every colour here is set, so the email stays dark.
     return f"""<!doctype html>
 <html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <style>a[x-apple-data-detectors]{{color:inherit!important;text-decoration:none!important;font:inherit!important}}</style>
 <title>{escape(st['brand_name'])}</title></head>

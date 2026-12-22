@@ -8,6 +8,18 @@
    - Information that does nothing gets no box, border or button shape.
    - Text colours keep at least 4.5:1 contrast on the page background. */
 
+/* Arial, changed to the size of Source Sans 3, so the text does not jump
+   when the web font arrives. */
+@font-face {
+  font-family: "Source Sans 3 fallback"; font-weight: 400 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 94.5%; ascent-override: 108.4%; descent-override: 42.3%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Sans 3 fallback"; font-weight: 600 900;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 93.5%; ascent-override: 109.5%; descent-override: 42.8%; line-gap-override: 0%;
+}
 @font-face {
   font-family: "Source Sans 3"; font-style: normal; font-weight: 400 900; font-display: swap;
   src: url("fonts/source-sans-3.woff2") format("woff2");
@@ -45,7 +57,7 @@
   --warn:      #eecc47;
   --error:     #e06c75;
 
-  --read: "Source Sans 3", sans-serif;
+  --read: "Source Sans 3", "Source Sans 3 fallback", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
   --fade: 150ms ease;
 

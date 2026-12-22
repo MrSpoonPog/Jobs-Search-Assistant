@@ -73,10 +73,13 @@ shows an email address, the jobs a person wants, or the job titles found.
 
 ### 2. Resend (sending email)
 
-1. Buy a domain if you do not have one.
+1. Buy a domain if you do not have one, from a registrar (a company that
+   sells domain names, such as Cloudflare, Namecheap or 123 Reg). Its DNS
+   records are on a page called DNS or Manage DNS.
 2. Make a free account at resend.com. Go to **Domains**, add your domain and
-   add the DNS records it shows you at your registrar. Wait for "Verified".
-   Then add 2 more things at your registrar:
+   add the DNS records it shows you at your registrar. "Verified" can take
+   from a few minutes to 1 day. You need it only for the test in step 7, so
+   continue with the next steps. Also add 2 more things at your registrar:
    - A TXT record with the name `_dmarc` and the value `v=DMARC1; p=none;`.
      It helps stop other people from sending fake email from your domain.
    - Email forwarding from `jobs@your-domain.co.uk` to an inbox you read.
@@ -154,8 +157,15 @@ in Supabase), `coffee_url` and `monthly_url` (the same links as in
 `docs/config.js`, or empty). Until you change `email_from`, every job email
 fails with "Resend 403". Keep the other values.
 
-Make these edits on the pull request branch before you merge, or on `main`
-after you merge.
+Make these edits before you merge. To edit a file on GitHub:
+1. Open the pull request and find the branch name after "from". It starts
+   with `claude/`.
+2. On the repo's main page, click the button that says **main** and choose
+   that branch.
+3. Open the file and click the pencil icon. Make the change.
+4. Click **Commit changes...**, then **Commit changes** again.
+
+If you already merged, make the same edits on **main**.
 
 ### 5. GitHub Secrets
 
@@ -380,6 +390,13 @@ You collect personal data, so:
 | `.github/workflows/subscribers.yml` | Runs `subscribers.py` every morning |
 
 ## Commands
+
+First, once: install Python 3 from python.org. On the repo's GitHub page,
+click **Code**, then **Download ZIP**, and unzip it. Open a terminal in that
+folder and run `python -m pip install -r requirements.txt`. Set each key in
+the same terminal window: `export SUPABASE_URL="https://..."` on a Mac or
+Linux, or `$env:SUPABASE_URL="https://..."` in Windows PowerShell. When you
+close the window, the keys are gone. Do not save them in a file.
 
 The preview needs no keys. A dry run needs `SUPABASE_URL`,
 `SUPABASE_SERVICE_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY`,
