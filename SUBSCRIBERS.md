@@ -50,7 +50,8 @@ shows an email address, the jobs a person wants, or the job titles found.
 ### 1. Supabase (the database)
 
 1. Make a free account at supabase.com. Make a new project. Choose the
-   **London (eu-west-2)** region.
+   **London (eu-west-2)** region. The privacy page says London: if you
+   choose another region, change that line in `docs/privacy.html`.
 2. Go to **SQL Editor**, then **New query**. Paste all of
    [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
    Supabase can warn "This query includes destructive operations". This is
@@ -233,11 +234,16 @@ update public.subscribers set confirm_count = 0, confirm_sent_at = null
   for 3 weeks (`max_days_old` plus 7 days), because Reed and Adzuna often list
   one ad with different place names, some days apart. After that, the same job in another town counts as
   a new opening.
-- **Changing settings:** they send the form again with the same email. The
-  new settings apply only after they open the new confirmation link and press
-  **Confirm**, so nobody can change someone else's settings.
-- **Unsubscribe:** the link in every job email opens a page. One button press
-  there deletes their row and history. Nothing happens when the page only
+- **Changing settings:** they send the form again with the same email
+  address. The new settings apply only after they open the new confirmation
+  link and press **Confirm**, so nobody can change someone else's settings.
+  The new settings replace all the earlier ones, so they must send every
+  setting again, not only the changes. If they do not confirm within 7 days,
+  the new settings are deleted and the earlier ones stay.
+- **Unsubscribe:** the link in every job email opens a page. Right after a
+  person presses **Confirm**, the confirm page shows the same link, so they
+  can leave before their first job email. One button press there deletes
+  their row and history. Nothing happens when the page only
   loads, so link scanners cannot unsubscribe anyone.
 
 ### How jobs are picked
@@ -265,17 +271,21 @@ the start of a word, so "admin" finds "Administrator".
 Words such as "jobs", "roles" and "vacancies" are taken out of the wanted
 job, so "marketing jobs" and "jobs in marketing" both search for "marketing".
 After "jobs in", a place is taken out: "admin jobs in Leeds" and "admin jobs
-in Greater London" search for "admin". Words in lower case that share no word
-with the person's place stay, so "engineer roles in renewable energy" searches
-for "engineer renewable energy".
+in Greater London" search for "admin". Words in lower case stay when they have
+no place word (such as "local", "north" or "england") and share no word with
+the person's place. "the" at the start and "sector", "industry", "field" or
+"area" at the end are taken out. So "engineer roles in renewable energy"
+searches for "engineer renewable energy", and "engineer jobs in the energy
+sector" for "engineer energy".
 
 These remove a job: the wanted job is not in the title or description; a
 senior title for someone who wants internship, entry level or junior (a
 word that the person asked for, such as "head" in "head chef", does not
 count, and "manager", "lead" and "architect" do not count when the title
-also says "graduate", "trainee", "apprentice" or "junior", or ends with
-"intern", "internship", "placement" or "apprenticeship", as in "Product
-Manager Intern"; "Apprenticeship Manager" and
+also says "graduate", "trainee", "apprentice" or "junior", or has
+"intern", "internship", "placement" or "apprenticeship" after it, as in
+"Product Manager Intern" (but not "Manager - Apprenticeship Programme" or
+"Lead Apprenticeship Coach"); "Apprenticeship Manager" and
 "Placement Lead" run a scheme, so they stay senior); no
 internship word in the title for someone who wants an internship; a known
 salary under their lowest; a known job type that is wrong; a remote result
@@ -326,7 +336,9 @@ salary: it does not show in the email, and it does not remove an ad.
 You collect personal data, so:
 
 - **Privacy notice:** `docs/privacy.html` is done. Add your contact email in
-  `docs/config.js` so it shows.
+  `docs/config.js` before you take sign-ups. The privacy page tells people
+  with no job email to contact you, so they can ask you to delete their
+  details.
 - **Consent:** the sentence next to the button says what people get, and the confirmation email (double opt-in) proves they asked for it.
 - **Unsubscribe in every email:** done, and it deletes the data.
 - **ICO fee:** people who process personal data may have to pay the ICO a
@@ -374,8 +386,9 @@ python subscribers.py --only you@example.com --force --dry-run   # just you, any
 ```
 
 A run without `--dry-run` sends real email and saves the jobs as sent. It
-also deletes unconfirmed sign-ups older than 7 days and history older than
-90 days.
+also deletes unconfirmed sign-ups older than 7 days, unconfirmed new settings
+older than 7 days (the earlier settings stay), and history older than 90
+days.
 
 ```bash
 python subscribers.py --only you@example.com --force   # just you, any day, sends a REAL email

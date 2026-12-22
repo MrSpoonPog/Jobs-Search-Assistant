@@ -149,14 +149,18 @@ select {
 
 /* tick boxes and radio dots - they look like choices, not buttons */
 .options { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; border: 0; }
+/* a ranked list (Level) reads down 1 column */
+.options.stack { flex-direction: column; align-items: flex-start; gap: 0; }
 .opt {
-  position: relative; display: inline-flex; align-items: center; gap: 10px;
+  position: relative; display: inline-flex; align-items: flex-start; gap: 10px;
   margin: 0; font-size: 1.125rem; font-weight: 400; color: var(--text); cursor: pointer;
   padding: 4px 0;
+  line-height: 1.3;                    /* the lines of 1 option sit closer than 2 options */
 }
 .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .opt .box {
   flex: none; width: 22px; height: 22px; border: 2px solid var(--muted);
+  margin-top: calc((1.3em - 22px) / 2);  /* level with the first line */
   border-radius: 4px; background: var(--well); display: grid; place-items: center;
   transition: background-color var(--fade), border-color var(--fade);
 }

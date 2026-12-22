@@ -77,10 +77,13 @@ SENIOR_SOFT = ["lead", "manager", "architect", "staff engineer", "staff scientis
 # Words for the person in the job.
 ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "junior",
               "entry level", "entry-level"]
-# Scheme words name the job only when no other word comes after them:
-# "Product Manager Intern (Summer)" is an intern, but "Internship Manager",
-# "Placement Lead" and "Manager - Apprenticeship Programme" run a scheme.
-SCHEME = r"(?:intern|internship|placement|apprenticeship)(?!\w)(?!\s+[a-z])"
+# A scheme word after the senior word names the job ("Product Manager Intern
+# Summer 2027", "Area Manager Placement Year"), unless a word for running the
+# scheme comes next ("Manager - Apprenticeship Programme", "Lead Apprenticeship
+# Coach"). A scheme word before the senior word ("Placement Lead") never counts.
+RUNS_SCHEME = ("programme|program|team|manager|lead|coordinator|officer|partner|advisor|adviser|"
+               "specialist|recruiter|director|coach|tutor|trainer|assessor|mentor")
+SCHEME = rf"(?:intern|internship|placement|apprenticeship)(?!\w)(?!\s+(?:{RUNS_SCHEME})(?!\w))"
 
 # Which weekdays each frequency goes out on (Monday = 0).
 SEND_DAYS = {"daily": {0, 1, 2, 3, 4}, "twice_weekly": {0, 3}, "weekly": {0}}
@@ -185,8 +188,11 @@ class DB:
 # preferences - never trust what came in from the public form
 # ----------------------------------------------------------------------------
 
-UK_NAMES = {"me", "my", "my area", "uk", "the uk", "united kingdom", "the united kingdom", "britain",
-            "great britain", "england", "scotland", "wales", "northern ireland"}
+# Words that make "in X" a place, not a sector: "my local area", "the north west",
+# "north wales", "the uk".
+PLACE_WORDS = {"me", "my", "your", "our", "this", "here", "local", "area", "nearby", "town", "city",
+               "centre", "uk", "britain", "kingdom", "england", "scotland", "wales", "ireland",
+               "north", "south", "east", "west", "midlands"}
 
 
 def want_core(w, place=""):
@@ -200,11 +206,11 @@ def want_core(w, place=""):
     if m:
         head, prep, tail = w[:m.start()], (m.group(1) or "").lower(), (m.group(2) or "").strip(" .!?")
         tail = re.sub(r"^the\s+|\s+(?:sector|industry|field|area)s?$", "", tail, flags=re.I).strip()
-        # Keep it only if it looks like a sector: in lower case, not a nation,
-        # no word of the person's place. A place name left in would make every
-        # job ad fail, and the person would get nothing and not know why.
-        if (prep == "in" and tail and tail == tail.lower() and tail not in UK_NAMES
-                and not set(re.findall(r"\w+", tail)) & set(re.findall(r"\w+", place.lower()))):
+        # Keep it only if it looks like a sector: in lower case, with no place
+        # word and no word of the person's place. A place name left in would
+        # make every job ad fail, and the person would get nothing and not know why.
+        if (prep == "in" and tail and tail == tail.lower()
+                and not set(re.findall(r"\w+", tail)) & (PLACE_WORDS | set(re.findall(r"\w+", place.lower())))):
             head = f"{head} {tail}"
         w = head
     return w.strip(" .!?")
@@ -567,11 +573,14 @@ M = "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace"
 
 def show_address(email):
     """The person's address as plain text. A long student address must wrap,
-    or the whole email scrolls sideways. The "@" in its own span: a client
-    that makes addresses into blue links finds no whole address to link."""
+    or the whole email scrolls sideways. The "@" and the dots in their own
+    spans: a client that makes addresses or domains into blue links finds no
+    whole address or domain to link. Copying still gives the exact address."""
+    def cut(part):
+        return escape(part).replace(".", '<span style="color:inherit">.</span>')
     local, _, domain = email.partition("@")
     return (f'<span style="color:inherit;overflow-wrap:anywhere;word-break:break-word">'
-            f'{escape(local)}<span style="color:inherit">@</span>{escape(domain)}</span>')
+            f'{cut(local)}<span style="color:inherit">@</span>{cut(domain)}</span>')
 
 
 def render(jobs, prefs, manage_url, st, email=""):
