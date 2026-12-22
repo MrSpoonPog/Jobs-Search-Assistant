@@ -20,7 +20,7 @@
     <main class="page">
       <noscript>
         <h1>Allow JavaScript to confirm</h1>
-        <p>This page needs JavaScript to confirm your email. Allow JavaScript in your browser. Then open the link in the email again. Until you confirm, I do not send you job ads.</p>
+        <p>This page needs JavaScript to confirm your email. Allow JavaScript in your browser. Then open the link in the email again. Until you confirm, I do not start your job emails or change your settings.</p>
       </noscript>
       <div id="ask">
         <h1>One more step</h1>
@@ -42,7 +42,7 @@
       </div>
       <div id="bad" hidden>
         <h1>That link did not work</h1>
-        <p>The link is more than 7 days old, you have already used it, or I sent you a newer link. If you already confirmed, you are signed up and you do not need to do anything. If not, fill in the form again to get a new link.</p>
+        <p>The link is more than 7 days old, you have already used it, or I sent you a newer link. If you already confirmed, you are signed up and you do not need to do anything. If not, send the form again to get a new link.</p>
         <a class="btn" href="./">Go to the form</a>
       </div>
       <div id="fail" hidden>
@@ -102,6 +102,8 @@
         show("ok");
       } catch (e) {
         // A failed request is not a dead link: the link can still work.
+        if (!document.getElementById("fail").hidden)
+          document.querySelector("#fail p").textContent = "It did not work again. Your link can still work. Try again in a few minutes.";
         show("fail");
       }
     }

@@ -57,6 +57,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
+  overflow-wrap: break-word;   /* a long email address must not widen the page */
   font: 400 1.25rem/1.6 var(--read);
   color: var(--text);
   background: var(--bg);
@@ -118,6 +119,9 @@ h1 { font-size: clamp(2.25rem, 6.4vw, 3.375rem); font-weight: 900; letter-spacin
 
 .field + .field, .row + .field, .field + .row, .row + .row { margin-top: 18px; }
 .row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: end; }
+/* in em, so the row stacks earlier when the browser text is bigger:
+   "Internship or placement" must not be cut off */
+@media (max-width: 45em) { .row { grid-template-columns: 1fr; } }
 
 label, .label {
   display: block; margin-bottom: 6px;

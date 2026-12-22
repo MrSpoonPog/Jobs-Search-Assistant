@@ -74,8 +74,10 @@ SENIOR = ["senior", "snr", "sr", "principal", "head of", "head",
 # "Graduate Architect") or the person asked for that word.
 SENIOR_SOFT = ["lead", "manager", "architect", "staff engineer", "staff scientist",
                "staff software engineer"]
-ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "apprenticeship", "junior",
-              "intern", "internship", "placement", "entry level", "entry-level"]
+# Words for the person in the job, not for a scheme: "Apprenticeship Manager"
+# and "Placement Lead" run a scheme, so they stay senior.
+ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "junior",
+              "entry level", "entry-level"]
 
 # Which weekdays each frequency goes out on (Monday = 0).
 SEND_DAYS = {"daily": {0, 1, 2, 3, 4}, "twice_weekly": {0, 3}, "weekly": {0}}
@@ -155,9 +157,12 @@ class DB:
                   headers={"Prefer": "return=minimal"},
                   data=json.dumps({"last_sent_at": NOW.isoformat()}))
         if keys:
+            # merge, not ignore: a key sent again gets the new time, so the
+            # title+company hold in pick_jobs counts from the latest send
             self._req("POST", "sent_jobs",
-                      headers={"Prefer": "resolution=ignore-duplicates,return=minimal"},
-                      data=json.dumps([{"subscriber_id": sub_id, "job_key": k} for k in keys]))
+                      headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+                      data=json.dumps([{"subscriber_id": sub_id, "job_key": k, "sent_at": NOW.isoformat()}
+                                       for k in keys]))
 
     def cleanup(self):
         """Delete never-confirmed sign-ups after 7 days and old history after 90."""
@@ -177,7 +182,9 @@ def want_core(w):
     """ "marketing jobs", "jobs in marketing", "a role as a nurse" -> the job
     itself. Every word must be in the ad, and ads rarely say "jobs"."""
     w = re.sub(r"^(?:an?\s+)?(?:jobs?|roles?|positions?|vacanc(?:y|ies))\s+(?:in|as)\s+(?:an?\s+)?", "", w.strip(), flags=re.I)
-    return re.sub(r"\s+(?:jobs?|roles?|positions?|vacanc(?:y|ies))$", "", w, flags=re.I).strip()
+    w = re.sub(r"\s+(?:jobs?|roles?|positions?|vacanc(?:y|ies))(?:\s+(?:in|near|around)\b.*)?[\s.!]*$",
+               "", w, flags=re.I)
+    return w.strip(" .!")
 
 
 def clean_prefs(p):
@@ -601,7 +608,7 @@ def render(jobs, prefs, manage_url, st):
   </p>{support}
   <p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.<br>
-    <a href="{site}/" style="color:{C['text']};text-decoration:underline">Change your settings</a><br>
+    To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with this email address.<br>
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
 </div>
@@ -643,7 +650,7 @@ def render_text(jobs, prefs, manage_url, st):
     if support:
         lines += ["One person runs this for free. If it helps you, you can support it. It is optional."] + support + [""]
     lines += [f"You get this because you signed up at {st['brand_name']}.",
-              f"Change your settings: {site}",
+              f"To change your settings, send the form again with this email address: {site}",
               f"Unsubscribe and delete my details: {manage_url}"]
     return "\n".join(lines)
 
@@ -662,9 +669,15 @@ def send(to, subject, html, text, manage_url, st, once_key=""):
             # does not send it again (Resend keeps the key for 24 hours).
             auth["Idempotency-Key"] = once_key
         for attempt in (1, 2):
-            r = requests.post("https://api.resend.com/emails", timeout=TIMEOUT, headers=auth,
-                              json={"from": st["email_from"], "to": [to], "subject": subject,
-                                    "html": html, "text": text, "headers": headers})
+            try:
+                r = requests.post("https://api.resend.com/emails", timeout=TIMEOUT, headers=auth,
+                                  json={"from": st["email_from"], "to": [to], "subject": subject,
+                                        "html": html, "text": text, "headers": headers})
+            except (requests.Timeout, requests.ConnectionError):
+                # It may have gone out. The same Idempotency-Key stops a second copy.
+                if attempt == 2:
+                    raise
+                continue
             if r.status_code != 429:
                 break
             time.sleep(2)                    # 2 a second is the limit: wait once
@@ -744,8 +757,10 @@ def run_one(sub, db, searcher, st, args, who):
         print(f"  {who:<5} no job board answered - try again next run")
         return "failed"
     already = db.sent_keys(sub["id"])
+    # One board can list a copy some days after the other, and keeps it for
+    # max_days_old: hold title+company a week longer than that.
     jobs = pick_jobs(found, prefs, already, int(st["max_jobs_per_email"]), int(st["min_score"]),
-                     repost_days=int(st["max_days_old"]))
+                     repost_days=int(st["max_days_old"]) + 7)
     print(f"  {who:<5} {len(found):>4} found, {len(jobs):>2} to send")
 
     if args.dry_run:

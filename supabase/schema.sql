@@ -10,8 +10,9 @@
 --     public "anon" key. That key can call 3 functions and nothing else.
 --   * subscribe() saves the details as PENDING and sends a confirmation email
 --     through Resend (pg_net does the HTTP call from inside the database).
---   * The link in that email opens docs/confirm.html, which calls
---     public.confirm_subscription(). Only then does the person get job emails.
+--   * The link in that email opens docs/confirm.html. When the person presses
+--     Confirm there, it calls public.confirm_subscription(). Only then does the
+--     person get job emails. (Not on page load: link scanners open every link.)
 --   * subscribers.py (GitHub Actions, once a day) reads active subscribers with
 --     the SECRET service key and sends each person their own digest.
 --   * The unsubscribe link deletes the person's row and everything sent to them.
@@ -170,7 +171,12 @@ begin
                                   'to',      jsonb_build_array(p_to),
                                   'subject', p_subject,
                                   'html',    p_html,
-                                  'text',    p_text)
+                                  'text',    p_text,
+                                  -- a new id each time: Gmail does not join repeat
+                                  -- confirmation emails into one thread and hide
+                                  -- the newest button behind "..."
+                                  'headers', jsonb_build_object('X-Entity-Ref-ID',
+                                                                gen_random_uuid()::text))
   );
 end;
 $$;
@@ -193,8 +199,8 @@ declare
   v_head  text := case when p_is_update then 'Confirm your new settings' else 'Confirm your email' end;
   -- "the link below" is true in both parts: a button in HTML, a link in text.
   v_line  text := case when p_is_update
-                       then 'Someone asked to change the settings for your job emails. If this was you, use the link below to apply the new settings.'
-                       else 'Use the link below to confirm your email. After that, I check for new job ads on the days you chose. If I find job ads that fit your settings, I email them to you.' end;
+                       then 'Someone asked to change the settings for your job emails. If this was you, open the link below. Then press Confirm on that page to apply the new settings.'
+                       else 'Open the link below. Then press Confirm on that page. After that, I check for new job ads on the days you chose. If I find job ads that fit your settings, I email them to you.' end;
   v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
   v_foot  text := case when p_is_update
                        then 'The link works for 7 days. If you did not ask for this, ignore this email. Your current settings stay as they are.'

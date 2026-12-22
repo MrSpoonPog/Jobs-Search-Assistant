@@ -15,7 +15,7 @@ Your personal internbot (`fetch.py`) does not change. This runs next to it.
         │  subscribe()
         ▼
  Supabase database ──► confirmation email (Resend)
-        ▲                     │ person taps the link
+        ▲                     │ person opens the link, presses Confirm
         │ confirm_subscription()  ◄── docs/confirm.html
         │
  GitHub Actions, every morning: subscribers.py
@@ -116,7 +116,7 @@ About the money:
 - In the UK, the first £1,000 a year of this type of income is covered by the
   trading allowance. Check gov.uk if it grows.
 
-### 4. Fill in the settings
+### 4. Edit the settings
 
 **`docs/config.js`** (public, used by the website):
 
@@ -177,13 +177,17 @@ Branch: `main`, folder: `/docs`. Save. After a minute the page is at
 
 ### 7. Test it
 
-1. Sign up on your own page with your own email. Tap the confirmation link.
+1. Sign up on your own page with your own email. Open the link in the
+   confirmation email, then press **Confirm** on the page that opens. Wait
+   until it says "Confirmed".
 2. GitHub, **Actions**, **subscriber emails**, **Run workflow**. Keep
    "Dry run" ticked. The log shows how many jobs it found for each person.
    To see the job titles too, do the dry run on your computer (see Commands).
 3. Run it again with "Dry run" not ticked. If a job scores 35 or more, your
    first email arrives. A second real run on the same day sends nothing. To
-   test again, use `--only` on your computer (see Commands).
+   test again on the same day, use `--only` with `--force` on your computer
+   (see Commands). You get only job ads that you did not get before, so a
+   repeat test soon after usually sends nothing.
 
 After that it runs every morning at 06:47 UTC (06:47 UK time in winter, 07:47
 in summer) while the repo has activity. GitHub can start a scheduled run late.
@@ -203,7 +207,9 @@ select id, status_code, content from net._http_response order by id desc limit 1
 ```
 
 A `403` or `422` from Resend usually means the domain is not verified yet or
-`email_from` does not use that domain.
+`email_from` does not use that domain. After you fix it, wait 10 minutes,
+then sign up again. One address gets at most 1 confirmation email every 10
+minutes and 3 in 24 hours. Emails that failed count too.
 
 ---
 
@@ -217,10 +223,10 @@ A `403` or `422` from Resend usually means the domain is not verified yet or
 - **No new jobs, no email.** A job ad is not sent to the same person again
   for 90 days: not the same link, and not the same title and company in the
   same town (a re-post). The same title and company in any town is held back
-  for 14 days (`max_days_old`), because Reed and Adzuna often list one ad with
-  different place names. After that, the same job in another town counts as
+  for 3 weeks (`max_days_old` plus 7 days), because Reed and Adzuna often list
+  one ad with different place names, some days apart. After that, the same job in another town counts as
   a new opening.
-- **Changing settings:** they fill in the form again with the same email. The
+- **Changing settings:** they send the form again with the same email. The
   new settings apply only after they open the new confirmation link and press
   **Confirm**, so nobody can change someone else's settings.
 - **Unsubscribe:** the link in every job email opens a page. One button press
@@ -254,9 +260,10 @@ job, so "marketing jobs" and "jobs in marketing" both search for "marketing".
 
 These remove a job: the wanted job is not in the title or description; a
 senior title for someone who wants internship, entry level or junior (a
-word that the person asked for, such as "staff nurse" or "head chef", does
-not count, and "manager", "lead" and "architect" do not count when the title
-also says "graduate", "trainee", "junior" or similar); no
+word that the person asked for, such as "head" in "head chef", does not
+count, and "manager", "lead" and "architect" do not count when the title
+also says "graduate", "trainee", "apprentice" or "junior"; "Apprenticeship
+Manager" and "Placement Lead" run a scheme, so they stay senior); no
 internship word in the title for someone who wants an internship; a known
 salary under their lowest; a known job type that is wrong; a remote result
 that does not say remote; an advert older than `max_days_old`.
@@ -324,7 +331,7 @@ You collect personal data, so:
 | `docs/fonts/` | Source Sans 3 and JetBrains Mono, hosted here |
 | `docs/config.js` | Public settings for the pages |
 | `docs/app.js` | Shared page code: fills in the settings and calls the database |
-| `supabase/schema.sql` | Database tables and functions. Run once |
+| `supabase/schema.sql` | Database tables and functions. Run it again after an update. It keeps your data |
 | `subscribers.py` | The daily emails |
 | `.github/workflows/subscribers.yml` | Runs `subscribers.py` every morning |
 
