@@ -33,7 +33,7 @@
         <form id="signup" method="post" novalidate>
           <div class="field">
             <label for="email">Your email</label>
-            <input id="email" name="email" type="email" maxlength="254" autocomplete="email" required placeholder="you@example.com">
+            <input id="email" name="email" type="email" maxlength="254" autocomplete="email" spellcheck="false" required placeholder="you@example.com">
           </div>
           <div class="field">
             <label for="wants">Job you want <span class="hint">(up to 3, with commas)</span></label>
@@ -206,7 +206,7 @@
     window.addEventListener("resize", size);
 
     const MESSAGES = {
-      invalid_email: "That email does not look right. Check it and try again.",
+      invalid_email: "Enter your email address in the right format, like name@example.com.",
       invalid_prefs: "Tell me at least one job you want.",
       busy: "I have too many sign-ups at the moment. Try again in 1 hour. If you see this message again, try again tomorrow.",
     };
@@ -248,11 +248,16 @@
       const f = form.elements;
 
       const email = f.email.value.trim();
+      if (!email) return showError("Enter your email address.", f.email);
       // The same rule as the database (supabase/schema.sql, subscribe).
       if (!/^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(email)) {
         return showError(MESSAGES.invalid_email, f.email);
       }
       if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
+      // The same split as subscribers.py: only the first 3 jobs are searched.
+      if (f.wants.value.split(/[,;\/\n]| or /).filter((w) => w.trim().length > 1).length > 3) {
+        return showError("Tell me up to 3 jobs. Remove one, then try again.", f.wants);
+      }
 
       // A text field, not type=number: the mouse wheel cannot change it by accident.
       // The first number counts: "about 25k", "£25,000", "25-30k". "25k" and "25" mean £25,000 a year.

@@ -238,7 +238,7 @@ in the last 24 hours, run this first, with your own address. It keeps your
 settings:
 
 ```sql
-update public.subscribers set confirm_count = 0, confirm_sent_at = null
+update public.subscribers set confirm_count = 0, confirm_sent_at = now() - interval '10 minutes'
  where private.mailbox(email) = private.mailbox(lower('you@example.com'));
 ```
 
@@ -385,6 +385,11 @@ You collect personal data, so:
   no email unless you set up email forwarding at your registrar.
 - **Consent:** the sentence next to the button says what people get, and the confirmation email (double opt-in) proves they asked for it.
 - **Unsubscribe in every email:** done, and it deletes the data.
+- **Data that leaves the UK:** the privacy page says which safeguards Resend
+  and GitHub use (checked in December 2026: Resend is certified under the
+  UK–US data bridge; GitHub uses standard contract clauses). Check these
+  again once a year, and if you add another service. This guide is not
+  legal advice.
 - **ICO fee:** people who process personal data may have to pay the ICO a
   small yearly fee. Do the 2-minute self-assessment at ico.org.uk to check.
 

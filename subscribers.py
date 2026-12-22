@@ -838,7 +838,9 @@ def preview(path, st):
 
 def safe(e):
     """Error text for the public log, with any email address taken out."""
-    return re.sub(r"[^\s@\"'<>]+@[^\s@\"'<>]+", "<email>", str(e))[:120]
+    # An address can hold an apostrophe (o'neil@...), so the part before @ may
+    # too. Taking out a little more than the address is safe.
+    return re.sub(r"[^\s@\"<>]+@[^\s@\"'<>]+", "<email>", str(e))[:120]
 
 
 def run_one(sub, db, searcher, st, args, who):

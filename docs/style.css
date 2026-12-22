@@ -141,6 +141,7 @@ label, .label {
 }
 .hint { font-weight: 400; color: var(--muted); }
 
+#min_salary { max-width: 9em; }            /* at most 9 characters */
 input[type="text"], input[type="email"], input[type="number"], select {
   width: 100%; font: 400 1.1875rem/1.4 var(--read); color: var(--strong);
   background: var(--well); border: 2px solid var(--muted); border-radius: 6px;

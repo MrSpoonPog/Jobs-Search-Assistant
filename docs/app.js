@@ -8,13 +8,17 @@
   });
   if (cfg.brand) document.title = document.title.replace("Low Noise", cfg.brand);
 
+  // Without JavaScript the page says to allow it; with it, the address or
+  // the true reason why there is none.
   document.querySelectorAll("[data-contact]").forEach((el) => {
+    el.textContent = "";
     if (cfg.contactEmail) {
-      el.innerHTML = "";
       const a = document.createElement("a");
       a.href = "mailto:" + cfg.contactEmail;
       a.textContent = cfg.contactEmail;
       el.appendChild(a);
+    } else {
+      el.textContent = "no email address is set yet";
     }
   });
 
