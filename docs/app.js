@@ -50,14 +50,24 @@
     return h;
   }
 
-  // Call one of the 3 public database functions.
+  // Call one of the 3 public database functions. Stop after 20 seconds, so
+  // that a page never shows "Sending…" for ever.
   async function rpc(name, body) {
     if (!cfg.supabaseUrl) throw new Error("not_configured");
-    const res = await fetch(cfg.supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + name, {
-      method: "POST", headers: headers(), body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error("http_" + res.status);
-    return res.json();
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 20000);
+    try {
+      const res = await fetch(cfg.supabaseUrl.replace(/\/$/, "") + "/rest/v1/rpc/" + name, {
+        method: "POST", headers: headers(), body: JSON.stringify(body), signal: stop.signal,
+      });
+      if (!res.ok) throw new Error("http_" + res.status);
+      return await res.json();
+    } catch (e) {
+      // With no connection, say so: it is not a problem on my side.
+      throw navigator.onLine === false ? new Error("offline") : e;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function token() {

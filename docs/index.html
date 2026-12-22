@@ -41,7 +41,7 @@
           </div>
           <div class="row">
             <div class="field">
-              <label for="location">Where <span class="hint">(town or postcode; empty means all of the UK)</span></label>
+              <label for="location">Where <span class="hint">(one town, city or postcode; empty means all of the UK)</span></label>
               <input id="location" name="location" type="text" maxlength="60" autocomplete="address-level2" placeholder="Manchester">
             </div>
             <div class="field">
@@ -89,7 +89,7 @@
               </div>
               <div class="field">
                 <label for="skills">Skills or tools <span class="hint">(job ads that mention them go higher in the list)</span></label>
-                <input id="skills" name="skills" type="text" maxlength="200" placeholder="Excel, Python, customer service">
+                <input id="skills" name="skills" type="text" maxlength="200" placeholder="Excel, Python, SQL">
               </div>
               <div class="field">
                 <label for="min_salary">Lowest salary, per year</label>
@@ -209,6 +209,7 @@
       invalid_email: "Enter your email address in the right format, like name@example.com.",
       invalid_prefs: "Tell me at least one job you want.",
       busy: "I have too many sign-ups at the moment. Try again in 1 hour. If you see this message again, try again tomorrow.",
+      offline: "There is no internet connection. Connect to the internet. Then try again.",
     };
 
     const submitRow = form.querySelector(".submit-row");

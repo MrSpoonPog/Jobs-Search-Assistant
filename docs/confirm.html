@@ -112,9 +112,13 @@
         show("ok");
       } catch (e) {
         // A failed request is not a dead link: the link can still work.
-        if (!document.getElementById("fail").hidden) {
-          document.querySelector("#fail h1").textContent = "Something went wrong again";
-          document.querySelector("#fail p").textContent = "Your link can still work. Try again in a few minutes.";
+        const h = document.querySelector("#fail h1"), p = document.querySelector("#fail p");
+        if (e.message === "offline") {
+          h.textContent = "No internet connection";
+          p.textContent = "Your link can still work. Connect to the internet. Then press Try again.";
+        } else if (!document.getElementById("fail").hidden) {
+          h.textContent = "Something went wrong again";
+          p.textContent = "Your link can still work. Try again in a few minutes.";
         }
         show("fail");
       }

@@ -69,7 +69,9 @@
         btn.disabled = false;
         btn.textContent = "Try again";
         const err = document.getElementById("error");
-        err.textContent = "Something went wrong on my side. I have not deleted anything. Try again in a minute.";
+        err.textContent = e.message === "offline"
+          ? "There is no internet connection. I have not deleted anything. Connect to the internet. Then try again."
+          : "Something went wrong on my side. I have not deleted anything. Try again in a minute.";
         err.classList.add("show");
         btn.focus();
       }

@@ -268,11 +268,20 @@ update public.subscribers set confirm_count = 0, confirm_sent_at = now() - inter
   can leave before their first job email. One button press there deletes
   their row and history. Nothing happens when the page only
   loads, so link scanners cannot unsubscribe anyone.
+- **A reply that says "stop":** delete the person yourself, on the same day.
+  In Supabase, open a new SQL query, put in their address, and run it. It
+  deletes their details and history, the same as the unsubscribe link:
+
+  ```sql
+  delete from public.subscribers
+   where private.mailbox(email) = private.mailbox(lower('their@address.com'));
+  ```
 
 ### How jobs are picked
 
 Each person's job titles (up to 3) are searched on Reed and Adzuna near their
-location. People who search for the same thing in the same place, with the same
+location. If they type "Remote" or "work from home" in Where, only remote job
+ads are searched; "UK" or "anywhere" means all of the UK. People who search for the same thing in the same place, with the same
 distance, share one search. Each job then gets a score out of 100:
 
 | Points | For |

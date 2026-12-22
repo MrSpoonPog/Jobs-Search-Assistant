@@ -235,6 +235,35 @@ def want_core(w, place=""):
     return w.strip(" .!?")
 
 
+# Words that people type in Where but that are not places. A job board reads
+# them as a place name and finds nothing, or ignores them.
+REMOTE_PLACE = re.compile(r"(?:fully |100% )?(?:remote(?:ly)?|wfh|work(?:ing)? from home|home[ -]?based)"
+                          r"(?: only| working| work| jobs?)?", re.I)
+ALL_UK = re.compile(r"(?:the )?(?:uk|u\.k\.?|united kingdom|great britain|britain|anywhere|everywhere|any|all"
+                    r"|nationwide|uk[ -]?wide|(?:anywhere in|all of) (?:the )?uk)", re.I)
+
+
+def clean_place(loc):
+    """Where -> (place, remote asked, remote only). "Remote" -> ("", True, True);
+    "Leeds or remote" -> ("Leeds", True, False); "UK" -> ("", False, False).
+    Any other text goes to the boards as typed."""
+    parts = [x.strip() for x in re.split(r"[/,;+&()]| or | and ", loc, flags=re.I) if x.strip()]
+    places = [x for x in parts if not REMOTE_PLACE.fullmatch(x)]
+    remote = len(places) < len(parts)
+    if remote:
+        loc = ", ".join(x for x in places if not ALL_UK.fullmatch(x))
+    if ALL_UK.fullmatch(loc):
+        loc = ""
+    return loc, remote, remote and not loc
+
+
+def place_text(prefs):
+    """Where, as the email says it."""
+    if prefs.get("remote_only"):
+        return "remote work only"
+    return (prefs["location"] or "anywhere in the UK") + (" and remote" if prefs["remote"] else "")
+
+
 def clean_prefs(p):
     p = p if isinstance(p, dict) else {}
 
@@ -260,6 +289,7 @@ def clean_prefs(p):
     raw = p.get("job_types")
     types = [t for t in (raw if isinstance(raw, list) else []) if isinstance(t, str) and t in
              ("full_time", "part_time", "permanent", "contract", "temp")]
+    place, remote_typed, remote_only = clean_place(text("location", 60))
 
     return {
         "first_name": text("first_name", 40),
@@ -270,9 +300,10 @@ def clean_prefs(p):
         "skills": skills,
         "job_types": types,
         "min_salary": salary,
-        "location": text("location", 60),
+        "location": place,
         "radius": radius,
-        "remote": bool(p.get("remote")),
+        "remote": bool(p.get("remote")) or remote_typed,
+        "remote_only": remote_only,
         "frequency": pick("frequency", set(SEND_DAYS), "twice_weekly"),
     }
 
@@ -414,7 +445,8 @@ def tidy(job):
 def jobs_for(prefs, searcher):
     found = []
     for phrase in prefs["wants"]:
-        found += searcher.search(phrase, prefs["location"], prefs["radius"])
+        if not prefs.get("remote_only"):        # Where was "Remote": no office jobs
+            found += searcher.search(phrase, prefs["location"], prefs["radius"])
         if prefs["remote"]:
             found += searcher.search(phrase, "", 0, remote=True)
     return found
@@ -622,9 +654,7 @@ def render(jobs, prefs, manage_url, st, email=""):
     each job title IS the link, so nothing looks clickable that is not."""
     hi = f"Hi {escape(prefs['first_name'])}" if prefs["first_name"] else "Hi"
     what = escape(", ".join(prefs["wants"]))
-    where = escape(prefs["location"] or "anywhere in the UK")
-    if prefs["remote"]:
-        where += " and remote"
+    where = escape(place_text(prefs))
     site = escape(st["site_url"].rstrip("/"), quote=True)
     link = f"color:{C['link']};text-decoration:underline"
 
@@ -710,7 +740,9 @@ def subject_line(jobs, prefs):
     if len(what) > 30:
         what = "matching"
     where = f" near {prefs['location']}" if prefs["location"] else ""
-    if prefs["remote"]:
+    if prefs.get("remote_only"):
+        where = ", remote only"
+    elif prefs["remote"]:
         where += " or remote" if prefs["location"] else ", remote included"
     return f"{n} {what} job ad{'s' if n != 1 else ''}{where} · {NOW:%a} {NOW.day} {NOW:%b}"
 
@@ -719,7 +751,7 @@ def render_text(jobs, prefs, manage_url, st, email=""):
     """The plain-text part. Same content as the HTML, for text-only readers."""
     n = len(jobs)
     hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
-    where = (prefs["location"] or "anywhere in the UK") + (" and remote" if prefs["remote"] else "")
+    where = place_text(prefs)
     lines = [f"{hi}, {n} job ad{'s' if n != 1 else ''} for you",
              f"{', '.join(prefs['wants'])} - {where}. The best job ads are at the top.", ""]
     for j in jobs:
