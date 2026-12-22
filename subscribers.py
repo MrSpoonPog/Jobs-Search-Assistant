@@ -134,8 +134,9 @@ class DB:
                          "&order=last_checked_at.asc.nullsfirst,id.asc")
 
     def sent_keys(self, sub_id):
-        rows = self._all(f"sent_jobs?subscriber_id=eq.{sub_id}&select=job_key&order=job_key.asc")
-        return {r["job_key"] for r in rows}
+        """Keys of the job ads sent in the last 90 days, each with its send time."""
+        rows = self._all(f"sent_jobs?subscriber_id=eq.{sub_id}&select=job_key,sent_at&order=job_key.asc")
+        return {r["job_key"]: r.get("sent_at") for r in rows}
 
     def mark_checked(self, sub_id):
         """Set last_checked_at. Returns False if the person has unsubscribed."""
@@ -481,20 +482,41 @@ def same_role_key(job):
     return re.sub(r"[^a-z0-9]", "", norm(job["title"] + job["company"]))
 
 
-def pick_jobs(found, prefs, already, limit, min_score):
+def town(job):
+    """First part of the place name: "Headingley, Leeds" -> "headingley"."""
+    loc = job.get("location") or ""
+    return "" if loc in HIDE else re.sub(r"[^a-z0-9]", "", norm(loc.split(",")[0]))
+
+
+def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
+    """already: {job key: send time} for the last 90 days.
+
+    Not sent again: the same link (90 days); the same title, company and town
+    (90 days: a re-post); the same title and company anywhere (repost_days:
+    the same ad on both boards, often with different place names). After
+    repost_days, the same job in another town is a new opening, so it is sent."""
+    cutoff = NOW - timedelta(days=repost_days)
+
+    def recent(k):
+        if k not in already:
+            return False
+        when = parse_date(already[k]) if already[k] else None
+        return when is None or when >= cutoff
+
     ranked, seen = [], set()
     for job in found:
         if not job.get("url"):
             continue
         key = base.job_key(job)
         dup = same_role_key(job)
-        if key in already or dup in already or dup in seen:
+        place = f"p:{dup}@{town(job)}"
+        if key in already or place in already or recent(dup) or dup in seen:
             continue
         pts, why = score(job, prefs)
         if pts is None or pts < min_score:
             continue
         seen.add(dup)
-        ranked.append({**job, "score": pts, "why": why, "key": key, "dup": dup})
+        ranked.append({**job, "score": pts, "why": why, "key": key, "dup": dup, "place": place})
     ranked.sort(key=lambda j: (j["score"], j.get("posted") or ""), reverse=True)
     return ranked[:limit]
 
@@ -722,7 +744,8 @@ def run_one(sub, db, searcher, st, args, who):
         print(f"  {who:<5} no job board answered - try again next run")
         return "failed"
     already = db.sent_keys(sub["id"])
-    jobs = pick_jobs(found, prefs, already, int(st["max_jobs_per_email"]), int(st["min_score"]))
+    jobs = pick_jobs(found, prefs, already, int(st["max_jobs_per_email"]), int(st["min_score"]),
+                     repost_days=int(st["max_days_old"]))
     print(f"  {who:<5} {len(found):>4} found, {len(jobs):>2} to send")
 
     if args.dry_run:
@@ -757,8 +780,8 @@ def run_one(sub, db, searcher, st, args, who):
         return "failed"
     time.sleep(0.6)                          # Resend free tier: 2 requests a second
     try:
-        # keys for both the URL and the title+company, so a re-post is not resent
-        db.record_sent(sub["id"], sorted({j["key"] for j in jobs} | {j["dup"] for j in jobs}))
+        # the link, title+company and title+company+town: see pick_jobs
+        db.record_sent(sub["id"], sorted({k for j in jobs for k in (j["key"], j["dup"], j["place"])}))
     except Exception as e:                                       # noqa: BLE001
         print(f"  ! sent to {who}, but could not save the history: {safe(e)}")
     return "sent"

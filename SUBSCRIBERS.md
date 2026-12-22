@@ -214,11 +214,15 @@ A `403` or `422` from Resend usually means the domain is not verified yet or
 - **After that**, on their days: every weekday, Mondays and Thursdays, or Mondays.
   If a day is missed (for example, the API limit stopped the run), they get
   checked on the next weekday.
-- **No new jobs, no email.** A job is not sent to the same person again for
-  90 days.
+- **No new jobs, no email.** A job ad is not sent to the same person again
+  for 90 days: not the same link, and not the same title and company in the
+  same town (a re-post). The same title and company in any town is held back
+  for 14 days (`max_days_old`), because Reed and Adzuna often list one ad with
+  different place names. After that, the same job in another town counts as
+  a new opening.
 - **Changing settings:** they fill in the form again with the same email. The
-  new settings apply only after they tap the new confirmation link, so nobody
-  can change someone else's settings.
+  new settings apply only after they open the new confirmation link and press
+  **Confirm**, so nobody can change someone else's settings.
 - **Unsubscribe:** the link in every job email opens a page. One button press
   there deletes their row and history. Nothing happens when the page only
   loads, so link scanners cannot unsubscribe anyone.

@@ -57,14 +57,14 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  font: 400 20px/1.6 var(--read);
+  font: 400 1.25rem/1.6 var(--read);
   color: var(--text);
   background: var(--bg);
 }
 
 h1, h2, h3 { font-family: var(--read); color: var(--head); line-height: 1.15; }
-h2 { font-size: 30px; font-weight: 800; margin: 0 0 12px; }
-h3 { font-size: 22px; font-weight: 800; margin: 0 0 8px; }
+h2 { font-size: 1.875rem; font-weight: 800; margin: 0 0 12px; }
+h3 { font-size: 1.375rem; font-weight: 800; margin: 0 0 8px; }
 p  { margin: 0 0 14px; }
 strong { font-weight: 700; color: var(--strong); }
 
@@ -93,7 +93,7 @@ section { padding: 48px 0; border-top: 1px solid var(--rule); }
 }
 .brand {
   display: inline-flex; align-items: center; gap: 12px;
-  font-weight: 800; font-size: 18px; color: var(--strong); text-decoration: none;
+  font-weight: 800; font-size: 1.125rem; color: var(--strong); text-decoration: none;
 }
 .brand:hover { text-decoration: none; }
 .pill {
@@ -104,13 +104,13 @@ section { padding: 48px 0; border-top: 1px solid var(--rule); }
 .pill::before { background: var(--head); }
 .pill::after  { background: var(--btn-edge); }
 
-.top nav { display: flex; gap: 20px; font-size: 16px; }
+.top nav { display: flex; gap: 20px; font-size: 1rem; }
 
 /* --- intro -------------------------------------------------------------- */
 
 .intro { padding: 36px 0 8px; }
-h1 { font-size: clamp(36px, 6.4vw, 54px); font-weight: 900; letter-spacing: -0.015em; margin: 0 0 18px; }
-.lede { font-size: 22px; max-width: 36rem; }
+h1 { font-size: clamp(2.25rem, 6.4vw, 3.375rem); font-weight: 900; letter-spacing: -0.015em; margin: 0 0 18px; }
+.lede { font-size: 1.375rem; max-width: 36rem; }
 
 /* --- form --------------------------------------------------------------- */
 
@@ -121,12 +121,12 @@ h1 { font-size: clamp(36px, 6.4vw, 54px); font-weight: 900; letter-spacing: -0.0
 
 label, .label {
   display: block; margin-bottom: 6px;
-  font-size: 17px; font-weight: 600; color: var(--strong);
+  font-size: 1.0625rem; font-weight: 600; color: var(--strong);
 }
 .hint { font-weight: 400; color: var(--muted); }
 
 input[type="text"], input[type="email"], input[type="number"], select {
-  width: 100%; font: 400 19px/1.4 var(--read); color: var(--strong);
+  width: 100%; font: 400 1.1875rem/1.4 var(--read); color: var(--strong);
   background: var(--well); border: 2px solid var(--muted); border-radius: 6px;
   padding: 11px 14px; transition: border-color var(--fade);
 }
@@ -146,7 +146,7 @@ select {
 .options { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; border: 0; }
 .opt {
   position: relative; display: inline-flex; align-items: center; gap: 10px;
-  margin: 0; font-size: 18px; font-weight: 400; color: var(--text); cursor: pointer;
+  margin: 0; font-size: 1.125rem; font-weight: 400; color: var(--text); cursor: pointer;
   padding: 4px 0;
 }
 .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -173,7 +173,7 @@ select {
 details.more { margin-top: 26px; }
 details.more summary {
   display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-  font-size: 18px; font-weight: 600; color: var(--link); list-style: none;
+  font-size: 1.125rem; font-weight: 600; color: var(--link); list-style: none;
 }
 details.more summary .sum { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 details.more summary:hover .sum { text-decoration-thickness: 3px; }
@@ -190,7 +190,7 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  font: 700 19px/1.2 var(--read); letter-spacing: 0.01em; cursor: pointer;
+  font: 700 1.1875rem/1.2 var(--read); letter-spacing: 0.01em; cursor: pointer;
   color: var(--btn-ink); background: var(--btn); text-decoration: none;
   /* transparent border: invisible here, but Windows high contrast mode draws it,
      so a button still looks like a button there */
@@ -206,23 +206,23 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 .btn.alt {
   color: var(--head); background: transparent; border-color: var(--head);
   box-shadow: 0 4px 0 var(--btn-edge);
-  padding: 9px 20px; font-size: 17px;
+  padding: 9px 20px; font-size: 1.0625rem;
 }
 .btn.alt:hover { color: var(--strong); filter: none; border-color: var(--strong); }
 .btn.alt:active { box-shadow: 0 1px 0 var(--btn-edge); }
 
 .submit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 26px; }
-.fine { font-size: 16px; color: var(--muted); margin: 0; }
+.fine { font-size: 1rem; color: var(--muted); margin: 0; }
 
 /* --- messages ----------------------------------------------------------- */
 
-.notice { margin-top: 18px; padding-left: 14px; border-left: 3px solid; font-size: 17px; display: none; }
+.notice { margin-top: 18px; padding-left: 14px; border-left: 3px solid; font-size: 1.0625rem; display: none; }
 .notice.show { display: block; }
 .field > .notice { margin-top: 10px; }
 .notice.error { color: var(--error); }
 .notice.warn  { color: var(--warn); }
 
-.done h2 { font-size: 34px; }
+.done h2 { font-size: 2.125rem; }
 .fine + .fine { margin-top: 10px; }
 
 [hidden] { display: none !important; }
@@ -240,20 +240,20 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 }
 .sample-bar {
   display: flex; justify-content: space-between; gap: 12px; padding: 10px 16px;
-  font: 13px/1.4 var(--mono); color: var(--text); border-bottom: 1px solid var(--rule);
+  font: 0.8125rem/1.4 var(--mono); color: var(--text); border-bottom: 1px solid var(--rule);
 }
 .sample-frame iframe { display: block; width: 100%; height: 760px; border: 0; background: var(--bg); }
-.caption { font-size: 16px; color: var(--muted); margin-top: 10px; }
+.caption { font-size: 1rem; color: var(--muted); margin-top: 10px; }
 
 /* --- plain lists -------------------------------------------------------- */
 
 .points { margin: 0; padding: 0; list-style: none; }
 .points li { padding: 14px 0; border-bottom: 1px solid var(--rule); }
 .points li:last-child { border-bottom: 0; }
-.points strong { display: block; color: var(--head); font-size: 21px; font-weight: 800; }
+.points strong { display: block; color: var(--head); font-size: 1.3125rem; font-weight: 800; }
 
 .note p:last-child { margin-bottom: 0; }
-.sign { font-family: var(--mono); font-size: 15px; color: var(--muted); }
+.sign { font-family: var(--mono); font-size: 0.9375rem; color: var(--muted); }
 
 .buttons { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px; }
 
@@ -261,7 +261,7 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 
 .page { padding: 40px 0 24px; }
 .page .btn { margin-top: 8px; }
-.prose h2 { font-size: 26px; margin: 34px 0 8px; }
+.prose h2 { font-size: 1.625rem; margin: 34px 0 8px; }
 .prose h2:first-child { margin-top: 0; }
 .prose ul { padding-left: 22px; margin: 0 0 14px; }
 
@@ -269,16 +269,16 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 
 footer {
   padding: 30px 0 48px; border-top: 1px solid var(--rule);
-  font-size: 15px; color: var(--muted);
+  font-size: 0.9375rem; color: var(--muted);
 }
 footer a { color: var(--text); }
 
 /* --- small screens ------------------------------------------------------ */
 
 @media (max-width: 600px) {
-  body { font-size: 18px; }
+  body { font-size: 1.125rem; }
   .wide-only { display: none; }
-  .lede { font-size: 20px; }
+  .lede { font-size: 1.25rem; }
   .row { grid-template-columns: 1fr; }
   .wrap { width: calc(100% - 32px); }
   .btn { width: 100%; }
