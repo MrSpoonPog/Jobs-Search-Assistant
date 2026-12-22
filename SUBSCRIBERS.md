@@ -210,8 +210,8 @@ A `403` or `422` from Resend usually means the domain is not verified yet or
 `email_from` does not use that domain. After you fix it, wait 10 minutes,
 then sign up again. One address gets at most 1 confirmation email every 10
 minutes and 3 in 24 hours. Emails that failed count too. If you already
-signed up 3 times today, run this first, with your own address. It keeps
-your settings:
+signed up 3 times in the last 24 hours, run this first, with your own
+address. It keeps your settings:
 
 ```sql
 update public.subscribers set confirm_count = 0, confirm_sent_at = null
@@ -264,16 +264,18 @@ the start of a word, so "admin" finds "Administrator".
 
 Words such as "jobs", "roles" and "vacancies" are taken out of the wanted
 job, so "marketing jobs" and "jobs in marketing" both search for "marketing".
-"admin jobs in Leeds" searches for "admin" when Leeds is the person's place.
-Other words after "in" stay, so "engineer roles in renewable energy" searches
+After "jobs in", a place is taken out: "admin jobs in Leeds" and "admin jobs
+in Greater London" search for "admin". Words in lower case that share no word
+with the person's place stay, so "engineer roles in renewable energy" searches
 for "engineer renewable energy".
 
 These remove a job: the wanted job is not in the title or description; a
 senior title for someone who wants internship, entry level or junior (a
 word that the person asked for, such as "head" in "head chef", does not
 count, and "manager", "lead" and "architect" do not count when the title
-also says "graduate", "trainee", "apprentice" or "junior", or ends with a
-scheme word, as in "Product Manager Intern"; "Apprenticeship Manager" and
+also says "graduate", "trainee", "apprentice" or "junior", or ends with
+"intern", "internship", "placement" or "apprenticeship", as in "Product
+Manager Intern"; "Apprenticeship Manager" and
 "Placement Lead" run a scheme, so they stay senior); no
 internship word in the title for someone who wants an internship; a known
 salary under their lowest; a known job type that is wrong; a remote result
@@ -356,7 +358,8 @@ for each person.
 
 A real run also needs `RESEND_API_KEY`. If you did not keep it, make a new
 key in Resend (step 2, point 3). Without it, the email goes through Gmail
-(`SMTP_USER`), so it does not test Resend.
+if `SMTP_USER` and `SMTP_PASS` are set, so it does not test Resend. If they
+are not set, the send fails.
 
 ```bash
 python subscribers.py --preview email.html   # sample email, no keys needed

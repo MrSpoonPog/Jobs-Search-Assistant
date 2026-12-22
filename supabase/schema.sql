@@ -228,8 +228,8 @@ begin
     <h1 style="font:800 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6bbf7a;margin:14px 0 10px">%2$s</h1>
     <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#a9d9b5;margin:0 0 26px">%3$s</p>
     <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td bgcolor="#6bbf7a" style="border-radius:6px;border-bottom:4px solid #2e7d32;mso-padding-alt:15px 26px">
-        <a href="%4$s" style="display:inline-block;padding:15px 26px;color:#121a16;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
+      <td bgcolor="#6bbf7a" style="border-radius:6px;border-bottom:4px solid #2e7d32;mso-padding-alt:15px 16px">
+        <a href="%4$s" style="display:inline-block;padding:15px 16px;color:#121a16;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
       </td></tr></table>
     <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6a8f74;margin:32px 0 0">%6$s</p>
   </div>

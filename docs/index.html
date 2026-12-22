@@ -58,23 +58,23 @@
           <details class="more">
             <summary><span class="sum">Make it more precise</span> <span class="hint">(optional)</span></summary>
             <div class="inner">
-              <div class="row">
-                <div class="field">
-                  <label for="first_name">First name</label>
-                  <input id="first_name" name="first_name" type="text" maxlength="40" autocomplete="given-name" placeholder="Sam">
-                </div>
-                <div class="field">
-                  <label for="level">Level</label>
-                  <select id="level" name="level">
-                    <option value="any">Any level</option>
-                    <option value="intern">Internship or placement</option>
-                    <option value="entry">Graduate or entry level</option>
-                    <option value="junior">Junior</option>
-                    <option value="mid">Mid level</option>
-                    <option value="senior">Senior</option>
-                  </select>
-                </div>
+              <div class="field">
+                <label for="first_name">First name</label>
+                <input id="first_name" name="first_name" type="text" maxlength="40" autocomplete="given-name" placeholder="Sam">
               </div>
+              <!-- radio dots, not a select: a select cannot wrap its text, so
+                   "Internship or placement" was cut off with bigger text -->
+              <fieldset class="field options-group">
+                <legend class="label">Level</legend>
+                <div class="options">
+                  <label class="opt"><input type="radio" name="level" value="any" checked><span class="box"></span><span class="txt">Any level</span></label>
+                  <label class="opt"><input type="radio" name="level" value="intern"><span class="box"></span><span class="txt">Internship or placement</span></label>
+                  <label class="opt"><input type="radio" name="level" value="entry"><span class="box"></span><span class="txt">Graduate or entry level</span></label>
+                  <label class="opt"><input type="radio" name="level" value="junior"><span class="box"></span><span class="txt">Junior</span></label>
+                  <label class="opt"><input type="radio" name="level" value="mid"><span class="box"></span><span class="txt">Mid level</span></label>
+                  <label class="opt"><input type="radio" name="level" value="senior"><span class="box"></span><span class="txt">Senior</span></label>
+                </div>
+              </fieldset>
               <div class="field">
                 <label for="situation">What you do now</label>
                 <select id="situation" name="situation">
@@ -157,7 +157,7 @@
         <h2 id="diff-h">What makes it different</h2>
         <ul class="points">
           <li><strong>Only close matches</strong>Each job ad must contain all the words of a job you asked for, in the title or the text. Title matches count most when I sort the job ads. If you choose internship, entry level or junior, I do not send job ads for senior jobs.</li>
-          <li><strong>No repeats</strong>I do not send you the same job ad again for 90 days, even if a site posts it again in the same town. If the same employer posts the same job in another town, I can send it 3 weeks after the last one.</li>
+          <li><strong>No repeats</strong>I do not send you the same job ad again for 90 days, even if a site posts it again in the same town. If the same employer posts the same job in another town, I can send it 3 weeks after I last sent it to you.</li>
           <li><strong>No new job ads, no email</strong>A quiet week means a quiet inbox.</li>
           <li><strong>Only the details I need</strong>I keep only the details I need to send your job emails. When you unsubscribe, I delete all of them.</li>
         </ul>
@@ -251,13 +251,13 @@
       // The first number counts: "about 25k", "£25,000", "25-30k". "25k" and "25" mean £25,000 a year.
       const m = f.min_salary.value.replace(/[£,\s]/g, "").toLowerCase().match(/(\d+(?:\.\d+)?)(k?)/);
       let salary = m ? parseFloat(m[1]) : NaN;
-      // "25" means 25k; 200 to 999 is likely a day rate: keep it, so it filters nothing
-      if (m && (m[2] || salary < 200)) salary = salary * 1000;
+      // "25" means 25k; 100 to 999 is likely a day rate: keep it, so it filters nothing
+      if (m && (m[2] || salary < 100)) salary = salary * 1000;
       salary = Math.round(salary);
       const prefs = {
         first_name: f.first_name.value.trim().slice(0, 40),
         situation: f.situation.value,
-        level: f.level.value,
+        level: form.querySelector("input[name=level]:checked").value,
         skills: f.skills.value.trim().slice(0, 200),
         wants: f.wants.value.trim().slice(0, 200),
         job_types: [...form.querySelectorAll("input[name=job_types]:checked")].map((x) => x.value),

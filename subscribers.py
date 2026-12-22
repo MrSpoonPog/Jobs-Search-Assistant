@@ -77,9 +77,10 @@ SENIOR_SOFT = ["lead", "manager", "architect", "staff engineer", "staff scientis
 # Words for the person in the job.
 ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "junior",
               "entry level", "entry-level"]
-# Scheme words name the job only when they come last: "Product Manager Intern"
-# is an intern, but "Internship Manager" and "Placement Lead" run a scheme.
-SCHEME = r"(?:intern|internship|placement|apprenticeship)s?"
+# Scheme words name the job only when no other word comes after them:
+# "Product Manager Intern (Summer)" is an intern, but "Internship Manager",
+# "Placement Lead" and "Manager - Apprenticeship Programme" run a scheme.
+SCHEME = r"(?:intern|internship|placement|apprenticeship)(?!\w)(?!\s+[a-z])"
 
 # Which weekdays each frequency goes out on (Monday = 0).
 SEND_DAYS = {"daily": {0, 1, 2, 3, 4}, "twice_weekly": {0, 3}, "weekly": {0}}
@@ -167,11 +168,15 @@ class DB:
                                        for k in keys]))
 
     def cleanup(self):
-        """Delete never-confirmed sign-ups after 7 days and old history after 90."""
+        """Delete never-confirmed sign-ups and never-confirmed new settings after
+        7 days (the link stops working then), and old history after 90."""
         week = quote((NOW - timedelta(days=7)).isoformat())
         months = quote((NOW - timedelta(days=90)).isoformat())
         self._req("DELETE", f"subscribers?status=eq.pending&confirm_sent_at=lt.{week}",
                   headers={"Prefer": "return=minimal"})
+        self._req("PATCH", f"subscribers?status=eq.active&confirm_token=not.is.null&confirm_sent_at=lt.{week}",
+                  headers={"Prefer": "return=minimal"},
+                  data=json.dumps({"pending_prefs": None, "confirm_token": None}))
         self._req("DELETE", f"sent_jobs?sent_at=lt.{months}",
                   headers={"Prefer": "return=minimal"})
 
@@ -179,6 +184,10 @@ class DB:
 # ----------------------------------------------------------------------------
 # preferences - never trust what came in from the public form
 # ----------------------------------------------------------------------------
+
+UK_NAMES = {"me", "my", "my area", "uk", "the uk", "united kingdom", "the united kingdom", "britain",
+            "great britain", "england", "scotland", "wales", "northern ireland"}
+
 
 def want_core(w, place=""):
     """ "marketing jobs", "jobs in marketing", "a role as a nurse" -> the job
@@ -190,9 +199,13 @@ def want_core(w, place=""):
                   w, flags=re.I)
     if m:
         head, prep, tail = w[:m.start()], (m.group(1) or "").lower(), (m.group(2) or "").strip(" .!?")
-        here = {x.strip().lower() for x in (place, place.split(",")[0]) if x.strip()}
-        if prep == "in" and tail and tail.lower() not in here | {"me", "uk", "the uk"}:
-            head = f"{head} {tail}"       # a sector, not the place
+        tail = re.sub(r"^the\s+|\s+(?:sector|industry|field|area)s?$", "", tail, flags=re.I).strip()
+        # Keep it only if it looks like a sector: in lower case, not a nation,
+        # no word of the person's place. A place name left in would make every
+        # job ad fail, and the person would get nothing and not know why.
+        if (prep == "in" and tail and tail == tail.lower() and tail not in UK_NAMES
+                and not set(re.findall(r"\w+", tail)) & set(re.findall(r"\w+", place.lower()))):
+            head = f"{head} {tail}"
         w = head
     return w.strip(" .!?")
 
@@ -421,7 +434,7 @@ def score(job, prefs):
     soft = [w for w in SENIOR_SOFT if not base.word_hit([w], asked)]
     soft_alt = "|".join(re.escape(w) for w in soft)
     entry_title = base.word_hit(ENTRY_MARK, title) or (
-        soft and re.search(rf"(?<!\w)(?:{soft_alt})(?!\w).*(?<!\w){SCHEME}(?!\w)", title))
+        soft and re.search(rf"(?<!\w)(?:{soft_alt})(?!\w).*(?<!\w){SCHEME}", title))
     senior_title = base.word_hit(hard, title) or (base.word_hit(soft, title) and not entry_title)
     if level in ("intern", "entry", "junior") and senior_title:
         return None, None
@@ -552,6 +565,15 @@ F = "'Source Sans 3','Segoe UI',Arial,sans-serif"
 M = "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace"
 
 
+def show_address(email):
+    """The person's address as plain text. A long student address must wrap,
+    or the whole email scrolls sideways. The "@" in its own span: a client
+    that makes addresses into blue links finds no whole address to link."""
+    local, _, domain = email.partition("@")
+    return (f'<span style="color:inherit;overflow-wrap:anywhere;word-break:break-word">'
+            f'{escape(local)}<span style="color:inherit">@</span>{escape(domain)}</span>')
+
+
 def render(jobs, prefs, manage_url, st, email=""):
     """The job email. Links are underlined, the only filled shape is none:
     each job title IS the link, so nothing looks clickable that is not."""
@@ -620,7 +642,7 @@ def render(jobs, prefs, manage_url, st, email=""):
   </p>{support}
   <p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.<br>
-    To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with {f'<span style="color:inherit;white-space:nowrap">{escape(email)}</span>' if email else 'this email address'}. Your new settings replace all your earlier settings, so type all of them again.<br>
+    To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with {show_address(email) if email else 'this email address'}. Your new settings replace all your earlier settings. Send all of them again, not only the changes.<br>
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
 </div>
@@ -663,7 +685,7 @@ def render_text(jobs, prefs, manage_url, st, email=""):
         lines += ["One person runs this for free. If it helps you, you can support it. It is optional."] + support + [""]
     lines += [f"You get this because you signed up at {st['brand_name']}.",
               f"To change your settings, send the form again with {email or 'this email address'}.",
-              "Your new settings replace all your earlier settings, so type all of them again.",
+              "Your new settings replace all your earlier settings. Send all of them again, not only the changes.",
               f"The form: {site}",
               f"Unsubscribe and delete my details: {manage_url}"]
     return "\n".join(lines)
