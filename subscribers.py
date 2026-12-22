@@ -200,7 +200,11 @@ def want_core(w, place=""):
     itself. Every word must be in the ad, and ads rarely say "jobs".
     "admin jobs in Leeds" -> "admin" when Leeds is the person's place;
     "engineer roles in renewable energy" -> "engineer renewable energy"."""
-    w = re.sub(r"^(?:an?\s+)?(?:jobs?|roles?|positions?|vacanc(?:y|ies))\s+(?:in|as)\s+(?:an?\s+)?", "", w.strip(), flags=re.I)
+    typed = w.strip()
+    w = re.sub(r"^(?:an?\s+)?(?:jobs?|roles?|positions?|vacanc(?:y|ies))\s+(?:in|as)\s+(?:an?\s+|the\s+)?", "",
+               typed, flags=re.I)
+    if w != typed:                       # "jobs in the energy sector" -> "energy"
+        w = re.sub(r"\s+(?:sector|industry|field)s?$", "", w, flags=re.I)
     m = re.search(r"\s+(?:jobs?|roles?|positions?|vacanc(?:y|ies))(?:\s+(in|near|around)\s+(.*?))?[\s.!?]*$",
                   w, flags=re.I)
     if m:
@@ -211,6 +215,10 @@ def want_core(w, place=""):
         # make every job ad fail, and the person would get nothing and not know why.
         if (prep == "in" and tail and tail == tail.lower()
                 and not set(re.findall(r"\w+", tail)) & (PLACE_WORDS | set(re.findall(r"\w+", place.lower())))):
+            # "care homes" -> "care home", "charities" -> "charity": a long word
+            # matches only the start of a word, so a plural misses the singular.
+            # After the place check, so "leeds" is never cut to "leed".
+            tail = re.sub(r"(?<=[a-z]{3})(?<!s)(ie)?s\b", lambda m: "y" if m.group(1) else "", tail)
             head = f"{head} {tail}"
         w = head
     return w.strip(" .!?")
@@ -404,6 +412,8 @@ def _hit(word, text):
     "JavaScript", "it" is not "Italian", "data" is not "database"). Longer
     words can be the start of a word ("analyst" finds "analysts")."""
     end = r"(?:s|es)?(?!\w)" if len(word) <= 4 else ""
+    if word in ("internship", "apprenticeship"):   # also finds "Intern", "Apprentice"
+        word, end = word[:-4], r"(?:s|ships?)?(?!\w)"
     return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
 
 
@@ -439,9 +449,12 @@ def score(job, prefs):
     hard = [w for w in SENIOR if not base.word_hit([w], asked)]
     soft = [w for w in SENIOR_SOFT if not base.word_hit([w], asked)]
     soft_alt = "|".join(re.escape(w) for w in soft)
-    entry_title = base.word_hit(ENTRY_MARK, title) or (
-        soft and re.search(rf"(?<!\w)(?:{soft_alt})(?!\w).*(?<!\w){SCHEME}", title))
-    senior_title = base.word_hit(hard, title) or (base.word_hit(soft, title) and not entry_title)
+    # "Head Office Administrator", "Sales Executive - Lead Generation": fixed
+    # phrases, not ranks. "Head of Office Administration" stays senior.
+    rank = re.sub(r"(?<!\w)(?:head office|lead gen(?:eration)?)(?!\w)", " ", title)
+    entry_title = base.word_hit(ENTRY_MARK, rank) or (
+        soft and re.search(rf"(?<!\w)(?:{soft_alt})(?!\w).*(?<!\w){SCHEME}", rank))
+    senior_title = base.word_hit(hard, rank) or (base.word_hit(soft, rank) and not entry_title)
     if level in ("intern", "entry", "junior") and senior_title:
         return None, None
     if level == "intern" and not base.word_hit(LEVEL_WORDS["intern"], title):

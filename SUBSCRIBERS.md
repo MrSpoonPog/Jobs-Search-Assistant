@@ -126,7 +126,7 @@ supabaseUrl: "https://abcdxyz.supabase.co",
 supabaseAnonKey: "sb_publishable_...",      // the PUBLIC key
 coffeeUrl: "https://ko-fi.com/yourname",
 monthlyUrl: "https://ko-fi.com/yourname/tiers",
-contactEmail: "you@your-domain.co.uk",
+contactEmail: "you@gmail.com",          // an address you read
 makerName: "Your first name",          // signs the "Why I made this" note
 ```
 
@@ -184,8 +184,10 @@ Branch: `main`, folder: `/docs`. Save. After a minute the page is at
 2. GitHub, **Actions**, **subscriber emails**, **Run workflow**. Keep
    "Dry run" ticked. The log shows how many jobs it found for each person.
    To see the job titles too, do the dry run on your computer (see Commands).
-3. Run it again with "Dry run" not ticked. If a job scores 35 or more, your
-   first email arrives. A second real run on the same day sends nothing. To
+3. Run it again with "Dry run" not ticked. The last line of the log says
+   `sent 1` when your email went out (look in spam too), `nothing new for 1`
+   when no job scored 35 or more (the dry run said `0 to send`), or
+   `failed 1`, with the reason on a line above. A second real run on the same day sends nothing. To
    test again on the same day, use `--only` with `--force` on your computer
    (see Commands). You get only job ads that you did not get before, so a
    repeat test soon after usually sends nothing.
@@ -266,7 +268,8 @@ The most is 100. A job needs `min_score` (35) to go in an email.
 
 Words of 4 letters or fewer must match a whole word, so "java" does not
 find "JavaScript" and "IT" does not find "Italian". Longer words can match
-the start of a word, so "admin" finds "Administrator".
+the start of a word, so "admin" finds "Administrator". A wanted
+"internship" or "apprenticeship" also finds "Intern" or "Apprentice".
 
 Words such as "jobs", "roles" and "vacancies" are taken out of the wanted
 job, so "marketing jobs" and "jobs in marketing" both search for "marketing".
@@ -276,12 +279,14 @@ no place word (such as "local", "north" or "england") and share no word with
 the person's place. "the" at the start and "sector", "industry", "field" or
 "area" at the end are taken out. So "engineer roles in renewable energy"
 searches for "engineer renewable energy", and "engineer jobs in the energy
-sector" for "engineer energy".
+sector" for "engineer energy". A plural is made singular, so "nurse jobs in
+care homes" finds "Care Home". "jobs in the energy sector" searches for
+"energy".
 
 These remove a job: the wanted job is not in the title or description; a
 senior title for someone who wants internship, entry level or junior (a
 word that the person asked for, such as "head" in "head chef", does not
-count, and "manager", "lead" and "architect" do not count when the title
+count, "Head Office" and "Lead Generation" are not ranks, and "manager", "lead" and "architect" do not count when the title
 also says "graduate", "trainee", "apprentice" or "junior", or has
 "intern", "internship", "placement" or "apprenticeship" after it, as in
 "Product Manager Intern" (but not "Manager - Apprenticeship Programme" or
@@ -338,7 +343,9 @@ You collect personal data, so:
 - **Privacy notice:** `docs/privacy.html` is done. Add your contact email in
   `docs/config.js` before you take sign-ups. The privacy page tells people
   with no job email to contact you, so they can ask you to delete their
-  details.
+  details. Use an address that you read, such as your Gmail address. Step 2
+  sets up your domain only to send email, so an address at that domain gets
+  no email unless you set up email forwarding at your registrar.
 - **Consent:** the sentence next to the button says what people get, and the confirmation email (double opt-in) proves they asked for it.
 - **Unsubscribe in every email:** done, and it deletes the data.
 - **ICO fee:** people who process personal data may have to pay the ICO a
