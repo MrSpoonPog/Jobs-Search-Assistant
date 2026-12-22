@@ -245,16 +245,23 @@ ALL_UK = re.compile(r"(?:the )?(?:uk|u\.k\.?|united kingdom|great britain|britai
 
 def clean_place(loc):
     """Where -> (place, remote asked, remote only). "Remote" -> ("", True, True);
-    "Leeds or remote" -> ("Leeds", True, False); "UK" -> ("", False, False).
+    "Leeds or remote" -> ("Leeds", True, False); "UK or remote" -> ("", True,
+    False), but "Remote (UK)" -> ("", True, True); "UK" -> ("", False, False).
     Any other text goes to the boards as typed."""
-    parts = [x.strip() for x in re.split(r"[/,;+&()]| or | and ", loc, flags=re.I) if x.strip()]
+    either = re.search(r" or ", loc, re.I)
+    parts = []
+    for x in re.split(r"[/,;+()]| or ", loc, flags=re.I):
+        # "Brighton & Hove" is one place; "Leeds & remote" is a place and remote.
+        bits = [b.strip() for b in re.split(r"&| and ", x, flags=re.I)]
+        parts += bits if any(REMOTE_PLACE.fullmatch(b) for b in bits) else [x.strip()]
+    parts = [x for x in parts if x]
     places = [x for x in parts if not REMOTE_PLACE.fullmatch(x)]
     remote = len(places) < len(parts)
     if remote:
         loc = ", ".join(x for x in places if not ALL_UK.fullmatch(x))
     if ALL_UK.fullmatch(loc):
         loc = ""
-    return loc, remote, remote and not loc
+    return loc, remote, remote and not loc and not (either and places)
 
 
 def place_text(prefs):
@@ -274,7 +281,8 @@ def clean_prefs(p):
         v = str(p.get(key) or "")
         return v if v in allowed else default
 
-    wants = [want_core(w, text("location", 60)) for w in re.split(r"[,;/\n]| or ", text("wants", 200))]
+    place, remote_typed, remote_only = clean_place(text("location", 60))
+    wants = [want_core(w, place) for w in re.split(r"[,;/\n]| or ", text("wants", 200))]
     wants = [w for w in wants if len(w) > 1][:3]
     skills = [s.strip() for s in re.split(r"[,;\n]", text("skills", 200)) if len(s.strip()) > 1][:10]
     try:
@@ -289,7 +297,6 @@ def clean_prefs(p):
     raw = p.get("job_types")
     types = [t for t in (raw if isinstance(raw, list) else []) if isinstance(t, str) and t in
              ("full_time", "part_time", "permanent", "contract", "temp")]
-    place, remote_typed, remote_only = clean_place(text("location", 60))
 
     return {
         "first_name": text("first_name", 40),

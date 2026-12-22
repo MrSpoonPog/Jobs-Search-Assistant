@@ -72,7 +72,7 @@
 
   function token() {
     const t = new URLSearchParams(location.search).get("token") || "";
-    return /^[0-9a-f-]{36}$/i.test(t) ? t : "";
+    return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(t) ? t : "";
   }
 
   window.JSA = { cfg, rpc, token, configured: Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey) };

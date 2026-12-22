@@ -105,8 +105,15 @@ shows an email address, the jobs a person wants, or the job titles found.
 
    Run the `vault.create_secret` line only once: a second time fails with
    `duplicate key`, and the other lines in that run do not save. To run the
-   block again, delete that line first. To change the key later, use the
-   `vault.update_secret` lines at the end of `schema.sql`.
+   block again, delete that line first. To change the key later, run this.
+   Change `re_NEW_KEY` to your new key. Then change `RESEND_API_KEY` in
+   GitHub Secrets too:
+
+   ```sql
+   select vault.update_secret(
+     (select id from vault.secrets where name = 'resend_api_key'),
+     're_NEW_KEY');
+   ```
 
 ### 3. Ko-fi (optional support)
 
@@ -222,7 +229,8 @@ in the Supabase SQL Editor:
 grant select, insert, update, delete on public.subscribers, public.sent_jobs to service_role;
 ```
 
-If the confirmation email does not arrive, run this in the Supabase SQL Editor:
+If the confirmation email does not arrive, run this in the Supabase SQL Editor.
+Run it within 6 hours of the sign-up: Supabase keeps the replies for 6 hours only.
 
 ```sql
 select id, status_code, content from net._http_response order by id desc limit 10;
@@ -239,8 +247,11 @@ settings:
 
 ```sql
 update public.subscribers set confirm_count = 0, confirm_sent_at = now() - interval '10 minutes'
- where private.mailbox(email) = private.mailbox(lower('you@example.com'));
+ where private.mailbox(email) = private.mailbox(lower('you@example.com'))
+ returning email;
 ```
+
+It shows each address that it changed. If it shows no rows, check the address.
 
 ---
 
@@ -268,14 +279,17 @@ update public.subscribers set confirm_count = 0, confirm_sent_at = now() - inter
   can leave before their first job email. One button press there deletes
   their row and history. Nothing happens when the page only
   loads, so link scanners cannot unsubscribe anyone.
-- **A reply that says "stop":** delete the person yourself, on the same day.
-  In Supabase, open a new SQL query, put in their address, and run it. It
-  deletes their details and history, the same as the unsubscribe link:
+- **A reply that says "stop":** on the same day, open a new SQL query in
+  Supabase. Change `their@address.com` to their address. Then run it:
 
   ```sql
   delete from public.subscribers
-   where private.mailbox(email) = private.mailbox(lower('their@address.com'));
+   where private.mailbox(email) = private.mailbox(lower('their@address.com'))
+   returning email;
   ```
+
+  This deletes their details and history, as the unsubscribe link does. It
+  shows each address that it deleted. If it shows no rows, check the address.
 
 ### How jobs are picked
 

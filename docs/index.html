@@ -162,7 +162,7 @@
           <li><strong>Only close matches</strong>Each job ad must contain all the words of a job you asked for, in the title or the text. Title matches count most when I sort the job ads. If you choose internship, entry level or junior, I do not send job ads for senior jobs.</li>
           <li><strong>No repeats</strong>I do not send you the same job ad again for 90 days, even if a site posts it again in the same town. If the same employer posts the same job in another town, I can send it 3 weeks after I last sent it to you.</li>
           <li><strong>No new job ads, no email</strong>A quiet week means a quiet inbox.</li>
-          <li><strong>Only the details I need</strong>I keep only the details I need to send your job emails. When you unsubscribe, I delete all of them.</li>
+          <li><strong>Only the details I need</strong>I keep only the details I need to send your job emails. When you unsubscribe, I delete them from my database.</li>
         </ul>
       </section>
 
@@ -257,7 +257,7 @@
       if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
       // The same split as subscribers.py: only the first 3 jobs are searched.
       if (f.wants.value.split(/[,;\/\n]| or /).filter((w) => w.trim().length > 1).length > 3) {
-        return showError("Tell me up to 3 jobs. Remove one, then try again.", f.wants);
+        return showError("Enter 3 jobs or fewer. Then try again.", f.wants);
       }
 
       // A text field, not type=number: the mouse wheel cannot change it by accident.
