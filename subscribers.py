@@ -34,7 +34,7 @@ import time
 from datetime import timedelta
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from html import escape
+from html import escape, unescape
 from urllib.parse import quote
 
 import requests
@@ -265,7 +265,7 @@ class Searcher:
             job["salary_max"] = j.get("salary_max")
             job["types"] = {j.get("contract_time"), j.get("contract_type")} - {None}
             job["remote"] = remote
-            out.append(job)
+            out.append(tidy(job))
         return out
 
     def _reed(self, phrase, where, radius, remote):
@@ -299,8 +299,16 @@ class Searcher:
             job["salary_max"] = j.get("maximumSalary")
             job["types"] = set()
             job["remote"] = remote
-            out.append(job)
+            out.append(tidy(job))
         return out
+
+
+def tidy(job):
+    """fetch.clean() decodes only a few HTML codes. Decode the rest, so a title
+    shows "–" and not "&ndash;". render() escapes everything again."""
+    for k in ("title", "company", "location", "desc"):
+        job[k] = unescape(job.get(k) or "")
+    return job
 
 
 def jobs_for(prefs, searcher):
@@ -320,6 +328,14 @@ def _words(text):
     return [w for w in re.findall(r"[a-z0-9+#]+", norm(text)) if len(w) > 1]
 
 
+def _hit(word, text):
+    """Is the word in the text? Short words must be whole words ("java" is not
+    "JavaScript", "it" is not "Italian", "data" is not "database"). Longer
+    words can be the start of a word ("analyst" finds "analysts")."""
+    end = r"(?:s|es)?(?!\w)" if len(word) <= 4 else ""
+    return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
+
+
 def score(job, prefs):
     """Return (points, reasons) or (None, None) if the job is not a fit."""
     title = norm(job["title"])
@@ -332,14 +348,14 @@ def score(job, prefs):
         words = _words(phrase)
         if not words:
             continue
-        in_title = sum(1 for w in words if re.search(rf"(?<!\w){re.escape(w)}", title))
+        in_title = sum(1 for w in words if _hit(w, title))
         share = in_title / len(words)
-        in_ad = all(re.search(rf"(?<!\w){re.escape(w)}", f"{title} {desc}") for w in words)
+        in_ad = all(_hit(w, f"{title} {desc}") for w in words)
         if share == 1:
             best = max(best, 45)
         elif share >= 0.5 and in_ad:     # "Data Engineer" is not a "data analyst" job
             best = max(best, 28)
-        elif all(re.search(rf"(?<!\w){re.escape(w)}", desc) for w in words):
+        elif all(_hit(w, desc) for w in words):
             best = max(best, 12)
     if not best:
         return None, None
@@ -512,15 +528,15 @@ def render(jobs, prefs, manage_url, st):
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <div style="max-width:600px;margin:0 auto">
   <div style="font:700 13px {M};color:{C['muted']}">{escape(st['brand_name'])}</div>
-  <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} new job{'s' if n != 1 else ''} for you</h1>
-  <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. Best matches first.</p>
+  <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} new job ad{'s' if n != 1 else ''} for you</h1>
+  <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. The best ads are at the top.</p>
   <table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
   </p>{support}
   <p style="font:15px/1.7 {F};color:{C['muted']};margin:28px 0 0">
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.<br>
-    <a href="{site}/" style="color:{C['text']};text-decoration:underline">Change what you get</a> ·
+    <a href="{site}/" style="color:{C['text']};text-decoration:underline">Change your settings</a> ·
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
 </div>
@@ -536,7 +552,7 @@ def subject_line(jobs, prefs):
     where = f" near {prefs['location']}" if prefs["location"] else ""
     if prefs["remote"]:
         where += " or remote" if prefs["location"] else ", remote included"
-    return f"{n} new {what} job{'s' if n != 1 else ''}{where}"
+    return f"{n} new {what} job ad{'s' if n != 1 else ''}{where}"
 
 
 def render_text(jobs, prefs, manage_url, st):
@@ -544,8 +560,8 @@ def render_text(jobs, prefs, manage_url, st):
     n = len(jobs)
     hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
     where = (prefs["location"] or "anywhere in the UK") + (" and remote" if prefs["remote"] else "")
-    lines = [f"{hi}, {n} new job{'s' if n != 1 else ''} for you",
-             f"{', '.join(prefs['wants'])} - {where}. Best matches first.", ""]
+    lines = [f"{hi}, {n} new job ad{'s' if n != 1 else ''} for you",
+             f"{', '.join(prefs['wants'])} - {where}. The best ads are at the top.", ""]
     for j in jobs:
         posted = parse_date(j.get("posted"))
         days = max(0, (NOW - posted).days) if posted else None
@@ -557,7 +573,7 @@ def render_text(jobs, prefs, manage_url, st):
     site = st["site_url"].rstrip("/") + "/"
     lines += ["Apply early. Many employers read applications as they arrive.", "",
               f"You get this because you signed up at {st['brand_name']}.",
-              f"Change what you get: {site}",
+              f"Change your settings: {site}",
               f"Unsubscribe and delete my details: {manage_url}"]
     return "\n".join(lines)
 

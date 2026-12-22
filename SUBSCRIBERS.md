@@ -224,6 +224,10 @@ search. Each job then gets a score out of 100:
 
 The most is 100. A job needs `min_score` (35) to go in an email.
 
+Words of 4 letters or fewer must match a whole word, so "java" does not
+find "JavaScript" and "IT" does not find "Italian". Longer words can match
+the start of a word, so "admin" finds "Administrator".
+
 These remove a job: the wanted job is not in the title or description; a
 senior title for someone who wants internship, entry level or junior; no
 internship word in the title for someone who wants an internship; a known

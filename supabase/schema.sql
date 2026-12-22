@@ -230,8 +230,8 @@ begin
     private.h(v_brand), private.h(v_head), private.h(v_line), private.h(v_link), private.h(v_btn),
     private.h(v_foot),
     private.h(case when p_is_update
-                   then 'Confirm the change to your job alert settings. The link works for 7 days.'
-                   else 'Confirm your email to start your job alerts. The link works for 7 days.' end),
+                   then 'Confirm the change to the settings for your job emails. The link works for 7 days.'
+                   else 'Confirm your email to start your job emails. The link works for 7 days.' end),
     -- filler after the preview text, so the inbox does not run on into the body
     repeat('&#847;&zwnj;&nbsp;', 40));
 
@@ -240,8 +240,8 @@ begin
 
   perform private.send_email(
     p_to,
-    case when p_is_update then 'Confirm your new job alert settings'
-         else 'Confirm your job alerts' end,
+    case when p_is_update then 'Confirm the new settings for your job emails'
+         else 'Confirm your email to start your job emails' end,
     v_html, v_text);
 end;
 $$;

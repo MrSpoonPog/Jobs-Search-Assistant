@@ -22,7 +22,7 @@
         <p>This <strong>stops all emails</strong> and <strong>deletes your details</strong>. You can sign up again at any time.</p>
         <button class="btn" id="go" type="button">Unsubscribe and delete my details</button>
         <div class="notice error" id="error" role="alert"></div>
-        <p class="fine" style="margin-top:22px">Want different jobs instead? Fill in the <a href="./">form</a> again with the same email. Your new settings start after you confirm.</p>
+        <p class="fine" style="margin-top:22px">Want different job ads instead? Fill in the <a href="./">form</a> again with the same email. Your new settings start after you confirm.</p>
       </div>
       <div id="ok" hidden>
         <h1>Done. Take it easy.</h1>
@@ -30,7 +30,7 @@
       </div>
       <div id="bad" hidden>
         <h1>Nothing to delete</h1>
-        <p>I could not find a subscription for this link. You may have unsubscribed already.</p>
+        <p>I could not find any details for this link. It is possible that you unsubscribed before.</p>
       </div>
     </main>
     <footer>
@@ -66,7 +66,7 @@
         btn.disabled = false;
         btn.textContent = "Try again";
         const err = document.getElementById("error");
-        err.textContent = "Something went wrong on my side. Nothing was deleted yet. Try again in a minute.";
+        err.textContent = "Something went wrong on my side. I have not deleted anything. Try again in a minute.";
         err.classList.add("show");
         btn.focus();
       }
