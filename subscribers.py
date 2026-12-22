@@ -32,7 +32,7 @@ import re
 import smtplib
 import sys
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
@@ -54,6 +54,7 @@ DEFAULTS = {
     "min_score": 35,
     "max_days_old": 14,
     "max_calls_per_source": 120,
+    "max_emails_per_run": 50,
 }
 
 LEVEL_WORDS = {
@@ -150,7 +151,10 @@ class DB:
         """Set last_checked_at. Returns False if the person has unsubscribed."""
         rows = self._req("PATCH", f"subscribers?id=eq.{sub_id}&status=eq.active",
                          headers={"Prefer": "return=representation"},
-                         data=json.dumps({"last_checked_at": NOW.isoformat()}))
+                         # The real time, not the run's start time: if everyone
+                         # got the same time, the id order would put the same
+                         # people last every day when a limit stops the run.
+                         data=json.dumps({"last_checked_at": datetime.now(timezone.utc).isoformat()}))
         return bool(rows)
 
     def unmark_checked(self, sub_id, old):
@@ -335,6 +339,11 @@ class Searcher:
         self.calls["adzuna"] += 1
         r = base.get("https://api.adzuna.com/v1/api/jobs/gb/search/1", params=params)
         time.sleep(1)
+        if r is None or r.status_code in (401, 403, 429):
+            # No answer after 3 tries, a refused key, or the limit: asking again
+            # for every person only uses up the run's 30 minutes.
+            self.calls["adzuna"] = self.limit
+            print(f"  ! Adzuna {'did not answer' if r is None else r.status_code} - not used for the rest of this run")
         if not r or r.status_code != 200:
             return None
         out = []
@@ -365,8 +374,13 @@ class Searcher:
             r = requests.get("https://www.reed.co.uk/api/1.0/search", auth=(self.reed, ""),
                              headers=UA, timeout=TIMEOUT, params=params)
         except requests.RequestException:
+            self.calls["reed"] = self.limit      # not asked again in this run
+            print("  ! Reed did not answer - not used for the rest of this run")
             return None
         time.sleep(1)
+        if r.status_code in (401, 403, 429):
+            self.calls["reed"] = self.limit
+            print(f"  ! Reed {r.status_code} - not used for the rest of this run")
         if r.status_code != 200:
             return None
         out = []
@@ -627,11 +641,16 @@ def render(jobs, prefs, manage_url, st, email=""):
         why = " · ".join(nowrap(escape(w)) if w.startswith("£") else escape(w)
                          for w in j["why"][:4] if w != "new")
         url = escape(j["url"], quote=True)
+        # Adzuna's terms ask for a credit on each Adzuna job ad.
+        credit = (f' · <a href="https://www.adzuna.co.uk" style="{link}">Jobs by Adzuna</a>'
+                  if j.get("source") == "adzuna" else "")
+        # The title is a heading, so a screen reader can jump from job to job,
+        # and each job's details come after its title, as in the plain text.
         rows.append(f"""
 <tr><td style="padding:20px 0;border-top:1px solid {C['rule']};word-wrap:break-word">
-  <div style="font:400 15px/1.5 {F};color:{C['muted']};margin-bottom:4px">{new}{why}</div>
-  <a href="{url}" style="font:700 21px/1.3 {F};{link}">{escape(j['title'])}</a>
-  <div style="font:17px/1.5 {F};color:{C['text']};margin-top:4px">{meta}</div>
+  <h2 style="margin:0;font:700 21px/1.3 {F};color:{C['link']}">{new}<a href="{url}" style="font:700 21px/1.3 {F};{link}">{escape(j['title'])}</a></h2>
+  <div style="font:17px/1.5 {F};color:{C['text']};margin-top:4px">{meta}{credit}</div>
+  <div style="font:400 15px/1.5 {F};color:{C['muted']};margin-top:4px">{why}</div>
 </td></tr>""")
 
     support = ""
@@ -665,14 +684,16 @@ def render(jobs, prefs, manage_url, st, email=""):
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <div style="max-width:600px;margin:0 auto">
   <div style="font:700 13px {M};color:{C['muted']}">{escape(st['brand_name'])}</div>
-  <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} new job ad{'s' if n != 1 else ''} for you</h1>
+  <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} job ad{'s' if n != 1 else ''} for you</h1>
   <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. The best job ads are at the top.</p>
   <table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
   </p>{support}
   <p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
-    You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.<br>
+    You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.
+  </p>
+  <p style="font:15px/2 {F};color:{C['muted']};margin:12px 0 0">
     To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with {show_address(email) if email else 'this email address'}. Your new settings replace all your earlier settings. Send all of them again, not only the changes.<br>
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
@@ -691,7 +712,7 @@ def subject_line(jobs, prefs):
     where = f" near {prefs['location']}" if prefs["location"] else ""
     if prefs["remote"]:
         where += " or remote" if prefs["location"] else ", remote included"
-    return f"{n} new {what} job ad{'s' if n != 1 else ''}{where} · {NOW:%a} {NOW.day} {NOW:%b}"
+    return f"{n} {what} job ad{'s' if n != 1 else ''}{where} · {NOW:%a} {NOW.day} {NOW:%b}"
 
 
 def render_text(jobs, prefs, manage_url, st, email=""):
@@ -699,7 +720,7 @@ def render_text(jobs, prefs, manage_url, st, email=""):
     n = len(jobs)
     hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
     where = (prefs["location"] or "anywhere in the UK") + (" and remote" if prefs["remote"] else "")
-    lines = [f"{hi}, {n} new job ad{'s' if n != 1 else ''} for you",
+    lines = [f"{hi}, {n} job ad{'s' if n != 1 else ''} for you",
              f"{', '.join(prefs['wants'])} - {where}. The best job ads are at the top.", ""]
     for j in jobs:
         posted = parse_date(j.get("posted"))
@@ -708,6 +729,7 @@ def render_text(jobs, prefs, manage_url, st, email=""):
         why = ", ".join(w for w in j["why"][:4] if w != "new")
         lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
+        lines += ["  Jobs by Adzuna: https://www.adzuna.co.uk"] if j.get("source") == "adzuna" else []
         lines += [f"  {j['url']}", ""]
     site = st["site_url"].rstrip("/") + "/"
     lines += ["Apply early. Many employers read applications as they arrive.", ""]
@@ -717,8 +739,8 @@ def render_text(jobs, prefs, manage_url, st, email=""):
     lines += [f"You get this because you signed up at {st['brand_name']}.",
               f"To change your settings, send the form again with {email or 'this email address'}.",
               "Your new settings replace all your earlier settings. Send all of them again, not only the changes.",
-              f"The form: {site}",
-              f"Unsubscribe and delete my details: {manage_url}"]
+              "The form:", site, "",
+              "Unsubscribe and delete my details:", manage_url]
     return "\n".join(lines)
 
 
@@ -789,13 +811,13 @@ def preview(path, st):
     day = timedelta(days=1)
     jobs = [
         {"title": "Junior Data Analyst", "company": "Millbrook Analytics", "location": "Manchester",
-         "posted": (NOW - day * 0).isoformat(), "url": "https://example.com/1",
+         "posted": (NOW - day * 0).isoformat(), "url": "https://example.com/1", "source": "reed",
          "why": ["title match", "junior", "£26,000-£30,000", "new"]},
         {"title": "Graduate Developer (Python)", "company": "Larkfield Software", "location": "Salford",
-         "posted": (NOW - day * 2).isoformat(), "url": "https://example.com/2",
+         "posted": (NOW - day * 2).isoformat(), "url": "https://example.com/2", "source": "adzuna",
          "why": ["close title match", "mentions Python, SQL", "new"]},
         {"title": "Data Analyst - Remote", "company": "Hollin Health", "location": "UK (remote)",
-         "posted": (NOW - day * 5).isoformat(), "url": "https://example.com/3",
+         "posted": (NOW - day * 5).isoformat(), "url": "https://example.com/3", "source": "reed",
          "why": ["title match", "remote", "£28,000"]},
     ]
     st = {**st, "coffee_url": st["coffee_url"] or "https://ko-fi.com/",
@@ -913,6 +935,12 @@ def main():
         who = f"#{i}"
         if searcher.out_of_budget():
             print("  ! API budget used up - the people not checked go first on the next run")
+            break
+        if sent >= int(st["max_emails_per_run"]):
+            # Resend's free plan has 100 emails a day for job emails and
+            # confirmation emails together. Keep room for confirmations.
+            print(f"  ! {sent} job emails sent, the most for one run - "
+                  "the people not checked go first on the next run")
             break
         try:
             result = run_one(sub, db, searcher, st, args, who)

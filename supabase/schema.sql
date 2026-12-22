@@ -200,7 +200,7 @@ declare
   -- "the link below" is true in both parts: a button in HTML, a link in text.
   v_line  text := case when p_is_update
                        then 'Someone asked to change the settings for your job emails. If this was you, open the link below. Then press Confirm on that page to apply the new settings.'
-                       else 'Open the link below. Then press Confirm on that page. After that, I check for new job ads on the days you chose. If I find job ads that fit your settings, I email them to you.' end;
+                       else 'Open the link below. Then press Confirm on that page. After that, if I find new job ads that fit your settings, I email them to you on the days you chose.' end;
   -- The button only opens the page; the person confirms there.
   v_btn   text := 'Open the confirmation page';
   v_foot  text := case when p_is_update
@@ -246,7 +246,7 @@ begin
     -- filler after the preview text, so the inbox does not run on into the body
     repeat('&#847;&zwnj;&nbsp;', 40));
 
-  v_text := v_brand || E'\n\n' || v_head || E'\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
+  v_text := v_brand || E'\n\n' || v_head || E'\n\n' || v_line || E'\n\n' || v_btn || E':\n' || v_link ||
             E'\n\n' || v_foot;
 
   perform private.send_email(

@@ -957,6 +957,7 @@
     "max_jobs_per_email": 12,
     "min_score": 35,
     "max_days_old": 14,
-    "max_calls_per_source": 120
+    "max_calls_per_source": 120,
+    "max_emails_per_run": 50
   }
 }

@@ -151,6 +151,7 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `min_score` | Lowest score that gets sent (35 of 100) |
 | `max_days_old` | Ignore adverts older than this, on both boards (14). Reed adverts with no date are ignored too |
 | `max_calls_per_source` | Most Reed and most Adzuna calls in one run (120 each) |
+| `max_emails_per_run` | Most job emails in one run (50), so 50 of Resend's 100 a day stay for confirmation emails |
 
 You must change 3 values in `config.json`: `email_from` (the same sender as
 in Supabase), `coffee_url` and `monthly_url` (the same links as in
@@ -329,15 +330,26 @@ salary: it does not show in the email, and it does not remove an ad.
   all. The people checked longest ago go first, so if the limit stops a run,
   the people not checked go first the next time they are due. Each person costs at
   most 3 calls per source, or 6 with remote. Searches that other people
-  already made in the same run cost nothing. Check the limits on your Adzuna
-  and Reed developer pages.
+  already made in the same run cost nothing. Adzuna's free limits are
+  usually about 250 calls a day and 2,500 a month for each key, for
+  internbot and this together. Check the limits on your Adzuna and Reed
+  developer pages. If you have many subscribers, set a lower
+  `max_calls_per_source`, or ask Adzuna for a higher limit.
+- **Adzuna credit.** Adzuna's terms ask for a credit on each Adzuna job ad.
+  Each Adzuna job ad in a job email shows "Jobs by Adzuna", with a link to
+  Adzuna. Do not remove it.
 - **Resend free plan:** 100 emails a day, for job emails and confirmation
-  emails together. That is about 50 daily subscribers, or more if most choose
-  twice a week or weekly. When Resend says the limit is reached, the run
-  stops sending. The people not emailed go first on the next run. If
+  emails together. A run sends at most `max_emails_per_run` (50) job emails,
+  so 50 stay for confirmation emails (`confirm_emails_per_day` in the
+  database, also 50). Keep the two at 100 or less together. The people not
+  emailed go first on the next run, so on a busy Monday some people get
+  their job email on Tuesday. When Resend says the limit is reached, the run
+  also stops sending. If
   Resend does not answer 2 times, the run also stops: the same thing happens.
 - **Failures are tried again.** If a send fails, or no job board answers,
   that person is not marked as checked, so the next run tries them again.
+  If one board does not answer, or refuses (for example at its limit), the
+  run does not ask it again and uses the other board for everyone else.
 - **GitHub stops idle schedules.** In a public repo, GitHub turns off
   scheduled workflows after 60 days with no activity in the repo. This
   workflow does not commit, and internbot commits only when it finds a new
@@ -346,7 +358,11 @@ salary: it does not show in the email, and it does not remove an ad.
   button for this at the top of the workflow page).
 - **Supabase free plan** pauses a project after a week with no activity. The
   daily run uses it, so this does not happen while the workflow runs. If the
-  workflow stops, Supabase pauses a week later.
+  workflow stops, Supabase pauses a week later. Then the sign-up page and the
+  confirmation links stop working. Supabase sends you an email before it
+  pauses. To fix it, open the project in Supabase and click **Resume
+  project**. Your data is kept, but do it soon: Supabase keeps a paused free
+  project for a limited time only. Then turn the GitHub workflow on again.
 - **Spam protection.** The form has a hidden field for bots. One address gets
   at most 1 confirmation email every 10 minutes and 3 in 24 hours. The whole
   site sends at most 20 confirmation emails an hour and 50 a day. Change the
