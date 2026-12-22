@@ -262,6 +262,21 @@ revoke all on all functions in schema private from public, anon, authenticated;
 -- public functions - the ONLY things the sign-up page can call
 -- ----------------------------------------------------------------------------
 
+-- One inbox can have many addresses: "sam+1@gmail.com" and "s.am@gmail.com"
+-- both go to "sam@gmail.com". The per-address cap counts them together.
+create or replace function private.mailbox(p text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when split_part(b, '@', 2) in ('gmail.com', 'googlemail.com')
+              then replace(split_part(b, '@', 1), '.', '') || '@gmail.com'
+              else b end
+    from (select regexp_replace(p, '\+[^@]*@', '@') as b) s
+$$;
+revoke all on function private.mailbox(text) from public, anon, authenticated;
+
 create or replace function public.subscribe(p_email text, p_prefs jsonb,
                                             p_website text default '')
 returns jsonb
@@ -283,32 +298,31 @@ begin
     return jsonb_build_object('ok', true);
   end if;
 
-  if length(v_email) > 254 or v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+  -- The browser's own email rule (type="email"), with a dot in the domain.
+  -- It refuses < > " , ; ( ) and spaces, so "a<sam@example.com>" is not one
+  -- more address for the same inbox.
+  if length(v_email) > 254
+     or v_email !~ '^[a-z0-9.!#$%&''*+/=?^_`{|}~-]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' then
     return jsonb_build_object('ok', false, 'error', 'invalid_email');
   end if;
 
   if p_prefs is null or jsonb_typeof(p_prefs) <> 'object'
      or length(p_prefs::text) > 4000
-     or coalesce(btrim(p_prefs ->> 'wants'), '') = '' then
+     or coalesce(btrim(p_prefs ->> 'wants'), '') = ''
+     -- The same limits as the form. The confirm page shows first_name.
+     or length(p_prefs ->> 'first_name') > 40
+     or length(p_prefs ->> 'wants') > 200
+     or length(p_prefs ->> 'skills') > 200
+     or length(p_prefs ->> 'location') > 60 then
     return jsonb_build_object('ok', false, 'error', 'invalid_prefs');
   end if;
 
-  -- Per address: at most 1 confirmation email every 10 minutes and 3 a day,
-  -- so nobody can use this form to fill someone else's inbox. Say "ok" so the
-  -- form tells a stranger nothing about which addresses are signed up.
-  select * into v_row from public.subscribers where email = v_email for update;
-
-  if found then
-    v_count := case when v_row.confirm_window > now() - interval '24 hours'
-                    then v_row.confirm_count else 0 end;
-    if v_row.confirm_sent_at > now() - interval '10 minutes' or v_count >= 3 then
-      return jsonb_build_object('ok', true);
-    end if;
-  end if;
+  -- One lock, so two sign-ups at the same moment cannot both pass a count.
+  perform pg_advisory_xact_lock(hashtext('low_noise_confirm_log'));
 
   -- In total: caps from private.settings, counted by emails actually sent.
-  -- One lock, so two sign-ups at the same moment cannot both pass the count.
-  perform pg_advisory_xact_lock(hashtext('low_noise_confirm_log'));
+  -- This comes first: if it came after the per-address check, "busy" or "ok"
+  -- would show a stranger whether an address got a link a short time ago.
   delete from private.confirm_log where sent_at < now() - interval '2 days';
   select count(*) filter (where sent_at > now() - interval '1 hour'),
          count(*) filter (where sent_at > now() - interval '24 hours')
@@ -317,6 +331,22 @@ begin
   if v_hour >= coalesce(private.setting('confirm_emails_per_hour'), '20')::int
      or v_day >= coalesce(private.setting('confirm_emails_per_day'), '50')::int then
     return jsonb_build_object('ok', false, 'error', 'busy');
+  end if;
+
+  -- Per inbox: at most 1 confirmation email every 10 minutes and 3 a day,
+  -- so nobody can use this form to fill someone else's inbox. All the
+  -- addresses of one inbox count together. Say "ok" so the form tells a
+  -- stranger nothing about which addresses are signed up.
+  select * into v_row from public.subscribers where email = v_email for update;
+  v_count := case when v_row.confirm_window > now() - interval '24 hours'
+                  then v_row.confirm_count else 0 end;
+  if exists (select 1 from public.subscribers s
+              where private.mailbox(s.email) = private.mailbox(v_email)
+                and s.confirm_sent_at > now() - interval '10 minutes')
+     or (select coalesce(sum(s.confirm_count), 0) from public.subscribers s
+          where private.mailbox(s.email) = private.mailbox(v_email)
+            and s.confirm_window > now() - interval '24 hours') >= 3 then
+    return jsonb_build_object('ok', true);
   end if;
 
   if v_row.id is not null then
@@ -369,7 +399,7 @@ begin
 
   return jsonb_build_object(
     'ok',         true,
-    'first_name', v_row.prefs ->> 'first_name',
+    'first_name', left(v_row.prefs ->> 'first_name', 40),
     'frequency',  v_row.prefs ->> 'frequency',
     'manage',     v_row.manage_token);
 end;

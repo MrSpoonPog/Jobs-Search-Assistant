@@ -246,12 +246,12 @@ def clean_prefs(p):
     skills = [s.strip() for s in re.split(r"[,;\n]", text("skills", 200)) if len(s.strip()) > 1][:10]
     try:
         radius = max(1, min(int(p.get("radius") or 10), 50))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         radius = 10
     try:
         salary = int(p.get("min_salary") or 0)
         salary = salary if 0 < salary < 500_000 else None
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         salary = None
     raw = p.get("job_types")
     types = [t for t in (raw if isinstance(raw, list) else []) if isinstance(t, str) and t in

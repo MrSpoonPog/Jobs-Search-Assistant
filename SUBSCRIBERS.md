@@ -219,14 +219,16 @@ select id, status_code, content from net._http_response order by id desc limit 1
 
 A `403` or `422` from Resend usually means the domain is not verified yet or
 `email_from` does not use that domain. After you fix it, wait 10 minutes,
-then sign up again. One address gets at most 1 confirmation email every 10
-minutes and 3 in 24 hours. Emails that failed count too. If you already
-signed up 3 times in the last 24 hours, run this first, with your own
-address. It keeps your settings:
+then sign up again. One inbox gets at most 1 confirmation email every 10
+minutes and 3 in 24 hours. Emails that failed count too. Addresses that go
+to the same inbox count together: `you+test@gmail.com` and
+`y.ou@gmail.com` count as `you@gmail.com`. If you already signed up 3 times
+in the last 24 hours, run this first, with your own address. It keeps your
+settings:
 
 ```sql
 update public.subscribers set confirm_count = 0, confirm_sent_at = null
- where email = lower('you@example.com');
+ where private.mailbox(email) = private.mailbox(lower('you@example.com'));
 ```
 
 ---
