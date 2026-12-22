@@ -22,14 +22,19 @@
         <p>Confirming your email.</p>
       </div>
       <div id="ok" hidden>
-        <h1 id="ok-title">You are in</h1>
-        <p id="ok-text">My next run is early in the morning (UK time). If I find a match, your first email comes then. After that, I only email when I find something new.</p>
+        <h1 id="ok-title">Confirmed</h1>
+        <p id="ok-text">I check for new job ads early in the morning (UK time), on the days you chose. If you are new, I also check at my next run. If I find new job ads, I email you. If I find none, I send nothing.</p>
         <p><a href="./">Back to the home page</a></p>
       </div>
       <div id="bad" hidden>
         <h1>That link did not work</h1>
-        <p>The link is more than 7 days old, or you used it already. Fill in the form again to get a new link.</p>
+        <p>The link is more than 7 days old, you have already used it, or I sent you a newer link. If you already confirmed, you are signed up and you do not need to do anything. If not, fill in the form again to get a new link.</p>
         <a class="btn" href="./">Go to the form</a>
+      </div>
+      <div id="fail" hidden>
+        <h1>Something went wrong on my side</h1>
+        <p>Your link can still work. Nothing has changed yet. Try again in a minute.</p>
+        <button class="btn" type="button" id="retry">Try again</button>
       </div>
       <div style="margin-top:48px">
       <section class="support" data-support aria-labelledby="support-h">
@@ -53,11 +58,12 @@
   (async function () {
     // Show one block and move focus to its heading, so a screen reader reads the result.
     const show = (id) => {
-      ["wait", "ok", "bad"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+      ["wait", "ok", "bad", "fail"].forEach((x) => (document.getElementById(x).hidden = x !== id));
       const h = document.querySelector("#" + id + " h1");
       h.tabIndex = -1;
       h.focus();
     };
+    document.getElementById("retry").addEventListener("click", () => location.reload());
     const t = JSA.token();
     if (!t) return show("bad");
     if (!JSA.configured) {
@@ -69,11 +75,14 @@
       const res = await JSA.rpc("confirm_subscription", { p_token: t });
       if (!res.ok) return show("bad");
       const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
-      if (res.first_name) document.getElementById("ok-title").textContent = "You are in, " + res.first_name;
+      if (res.first_name) document.getElementById("ok-title").textContent = "Confirmed. Thank you, " + res.first_name;
       if (often) document.getElementById("ok-text").textContent =
-        "My next run is early in the morning (UK time). If I find a match, your first email comes then. After that, I check " + often + ". I only email when I find something new.";
+        "I check for new job ads " + often + ", early in the morning (UK time). If you are new, I also check at my next run. If I find new job ads, I email you. If I find none, I send nothing.";
       show("ok");
-    } catch (e) { show("bad"); }
+    } catch (e) {
+      // A failed request is not a dead link: the link can still work.
+      show("fail");
+    }
   })();
   </script>
 </body>

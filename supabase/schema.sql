@@ -96,8 +96,8 @@ create index if not exists sent_jobs_sent_at_idx on public.sent_jobs (sent_at);
 
 
 -- Lock the tables. RLS on with NO policies means the public anon key cannot
--- read or write a single row. Only the service key (GitHub Actions) and the
--- functions below can.
+-- read or write a single row. Only the service key (GitHub Actions, with the
+-- grants below) and the functions below can.
 alter table public.subscribers enable row level security;
 alter table public.sent_jobs   enable row level security;
 alter table private.settings   enable row level security;
@@ -107,6 +107,13 @@ revoke all on public.subscribers from anon, authenticated;
 revoke all on public.sent_jobs   from anon, authenticated;
 revoke all on private.settings   from anon, authenticated;
 revoke all on private.confirm_log from anon, authenticated;
+
+-- The daily run (subscribers.py) uses the secret service key, which acts as
+-- service_role. Supabase projects made after May 2026 do not give new tables
+-- in "public" to service_role, so give it the rights the daily run uses.
+-- Without this, the run stops with "42501 permission denied".
+grant select, insert, update, delete on public.subscribers to service_role;
+grant select, insert, update, delete on public.sent_jobs   to service_role;
 
 
 -- ----------------------------------------------------------------------------
@@ -183,10 +190,11 @@ as $$
 declare
   v_brand text := coalesce(private.setting('brand_name'), 'Low Noise');
   v_link  text := rtrim(private.setting('site_url'), '/') || '/confirm.html?token=' || p_token;
-  v_hi    text := 'Hi';
+  v_head  text := case when p_is_update then 'Confirm your new settings' else 'Confirm your email' end;
+  -- "the link below" is true in both parts: a button in HTML, a link in text.
   v_line  text := case when p_is_update
-                       then 'Someone asked to change your job alert settings. If it was you, tap the button to use the new settings.'
-                       else 'Tap the button to confirm your email. After that, I send you jobs that fit what you told me.' end;
+                       then 'Someone asked to change the settings for your job emails. If this was you, use the link below to apply the new settings.'
+                       else 'Use the link below to confirm your email. After that, I send you new job ads that fit your settings, on the days you chose.' end;
   v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
   v_foot  text := case when p_is_update
                        then 'The link works for 7 days. Did not ask for this? Ignore this email. Your current settings stay as they are.'
@@ -203,7 +211,7 @@ begin
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
 <title>%1$s</title></head>
 <body style="margin:0;padding:0;background:#1a2023">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%7$s</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%7$s%8$s</div>
 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1a2023" lang="en-GB" dir="ltr"><tr><td style="padding:32px 18px">
 <!--[if mso]><table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
   <div style="max-width:560px;margin:0 auto">
@@ -219,13 +227,15 @@ begin
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
 </body></html>$html$,
-    private.h(v_brand), private.h(v_hi), private.h(v_line), private.h(v_link), private.h(v_btn),
+    private.h(v_brand), private.h(v_head), private.h(v_line), private.h(v_link), private.h(v_btn),
     private.h(v_foot),
     private.h(case when p_is_update
                    then 'Confirm the change to your job alert settings. The link works for 7 days.'
-                   else 'Confirm your email to start your job alerts. The link works for 7 days.' end));
+                   else 'Confirm your email to start your job alerts. The link works for 7 days.' end),
+    -- filler after the preview text, so the inbox does not run on into the body
+    repeat('&#847;&zwnj;&nbsp;', 40));
 
-  v_text := v_hi || E',\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
+  v_text := v_head || E'\n\n' || v_line || E'\n\n' || v_btn || ': ' || v_link ||
             E'\n\n' || v_foot;
 
   perform private.send_email(

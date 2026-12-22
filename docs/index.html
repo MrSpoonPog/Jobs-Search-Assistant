@@ -90,7 +90,7 @@
               </div>
               <div class="field">
                 <label for="min_salary">Lowest salary, per year</label>
-                <input id="min_salary" name="min_salary" type="number" min="0" max="500000" step="1000" inputmode="numeric" placeholder="25000">
+                <input id="min_salary" name="min_salary" type="text" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="25000">
               </div>
               <fieldset class="field options-group">
                 <legend class="label">Job type</legend>
@@ -152,7 +152,7 @@
       <section aria-labelledby="diff-h">
         <h2 id="diff-h">What makes it different</h2>
         <ul class="points">
-          <li><strong>Only close matches</strong>Each ad must name the job you asked for, in the title or the text. Title matches come first. If you pick a junior level, I leave out senior jobs.</li>
+          <li><strong>Only close matches</strong>Each ad must contain all the words of a job you asked for, in the title or the text. Title matches count most when I sort the ads. If you choose internship, entry level or junior, I do not send ads for senior jobs.</li>
           <li><strong>No repeats</strong>Once I send you an ad, I do not send it again for 90 days, even if a site posts it again.</li>
           <li><strong>No new jobs, no email</strong>A quiet week means a quiet inbox.</li>
           <li><strong>Your data stays small</strong>I keep only what the search needs. Unsubscribing deletes all of it.</li>
@@ -240,7 +240,8 @@
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return showError(MESSAGES.invalid_email, f.email);
       if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
 
-      const salary = parseInt(f.min_salary.value, 10);
+      // A text field, not type=number: the mouse wheel cannot change it by accident.
+      const salary = parseInt(f.min_salary.value.replace(/[£,\s]/g, ""), 10);
       const prefs = {
         first_name: f.first_name.value.trim().slice(0, 40),
         situation: f.situation.value,

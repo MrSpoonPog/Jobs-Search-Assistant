@@ -13,7 +13,7 @@ Adzuna APIs. Emails go out through Resend, or SMTP as a fallback.
 Usage:
     python subscribers.py                  # normal daily run
     python subscribers.py --dry-run        # search and print, send and save nothing
-    python subscribers.py --only a@b.com   # just one subscriber (testing)
+    python subscribers.py --only a@b.com --force   # just one subscriber, any day (testing)
     python subscribers.py --preview out.html   # write a sample email, no keys needed
 
 Environment:
@@ -70,6 +70,11 @@ SENIOR = ["senior", "snr", "sr", "lead", "principal", "staff", "head of", "head"
 
 # Which weekdays each frequency goes out on (Monday = 0).
 SEND_DAYS = {"daily": {0, 1, 2, 3, 4}, "twice_weekly": {0, 3}, "weekly": {0}}
+# If a send day was missed (API budget used up, a failed run), check again on
+# the next weekday once this much time has passed since the last check.
+CATCH_UP = {"daily": timedelta(days=3), "twice_weekly": timedelta(days=4), "weekly": timedelta(days=7)}
+# Job types come in 2 separate groups. Adzuna can tag a job with one from each.
+TYPE_GROUPS = ({"full_time", "part_time"}, {"permanent", "contract", "temp"})
 
 
 # ----------------------------------------------------------------------------
@@ -202,7 +207,11 @@ def is_due(sub, prefs):
         return True                      # first check is at the next run
     if NOW - last < timedelta(hours=20):
         return False                     # stops doubles if the run is repeated
-    return NOW.weekday() in SEND_DAYS[prefs["frequency"]]
+    freq = prefs["frequency"]
+    if NOW.weekday() in SEND_DAYS[freq]:
+        return True
+    # A missed day is made up on the next weekday, not a week later.
+    return NOW.weekday() < 5 and NOW - last >= CATCH_UP[freq] - timedelta(hours=4)
 
 
 # ----------------------------------------------------------------------------
@@ -219,7 +228,10 @@ class Searcher:
         self.reed = os.getenv("REED_API_KEY")
 
     def out_of_budget(self):
-        return all(n >= self.limit for n in self.calls.values())
+        # Only count the boards that have a key: a board with no key never uses calls.
+        on = {"adzuna": all(self.adzuna), "reed": bool(self.reed)}
+        live = [n for src, n in self.calls.items() if on[src]]
+        return not live or all(n >= self.limit for n in live)
 
     def search(self, phrase, where, radius, remote=False):
         key = (norm(phrase), norm(where), radius, remote)
@@ -322,9 +334,10 @@ def score(job, prefs):
             continue
         in_title = sum(1 for w in words if re.search(rf"(?<!\w){re.escape(w)}", title))
         share = in_title / len(words)
+        in_ad = all(re.search(rf"(?<!\w){re.escape(w)}", f"{title} {desc}") for w in words)
         if share == 1:
             best = max(best, 45)
-        elif share >= 0.5:
+        elif share >= 0.5 and in_ad:     # "Data Engineer" is not a "data analyst" job
             best = max(best, 28)
         elif all(re.search(rf"(?<!\w){re.escape(w)}", desc) for w in words):
             best = max(best, 12)
@@ -362,11 +375,14 @@ def score(job, prefs):
         why.append(f"£{int(smin):,}" + (f"-£{int(smax):,}" if smax and smax > smin else ""))
 
     # 4. Job type, where the board tells us.
+    # Compare each group on its own: "full-time" says nothing about "permanent".
     want = set(prefs["job_types"])
     have = job.get("types") or set()
-    if want and have:
-        if not (want & have):
+    for group in TYPE_GROUPS:
+        w, h = want & group, have & group
+        if w and h and not (w & h):
             return None, None
+    if want & have:
         pts += 5
 
     # 5. Freshness. Early applications get read.
@@ -399,8 +415,15 @@ def score(job, prefs):
     return max(0, min(pts, 100)), why
 
 
+# Placeholders that fetch.mk() and Searcher put in when a board leaves a field empty.
+HIDE = {"Unknown", "Unspecified"}
+
+
 def same_role_key(job):
-    """Adzuna and Reed often list the same advert - match on title + company."""
+    """Adzuna and Reed often list the same advert - match on title + company.
+    With no company, use the link: one title alone would block other employers."""
+    if job["company"] in HIDE:
+        return base.job_key(job)
     return re.sub(r"[^a-z0-9]", "", norm(job["title"] + job["company"]))
 
 
@@ -448,15 +471,15 @@ def render(jobs, prefs, manage_url, st):
     rows = []
     for j in jobs:
         posted = parse_date(j.get("posted"))
-        days = (NOW - posted).days if posted else None
+        days = max(0, (NOW - posted).days) if posted else None
         age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
-        meta = " · ".join(escape(x) for x in (j["company"], j["location"], age) if x)
+        meta = " · ".join(escape(x) for x in (j["company"], j["location"], age) if x and x not in HIDE)
         new = (f'<span style="font:700 12px {M};color:{C["lime"]};letter-spacing:.06em">NEW</span>&nbsp; '
                if days is not None and days <= 2 else "")
         why = escape(" · ".join(w for w in j["why"][:4] if w != "new"))
         url = escape(j["url"], quote=True)
         rows.append(f"""
-<tr><td style="padding:20px 0;border-top:1px solid {C['rule']}">
+<tr><td style="padding:20px 0;border-top:1px solid {C['rule']};word-wrap:break-word">
   <div style="font:400 15px/1.5 {F};color:{C['muted']};margin-bottom:4px">{new}{why}</div>
   <a href="{url}" style="font:700 21px/1.3 {F};{link}">{escape(j['title'])}</a>
   <div style="font:17px/1.5 {F};color:{C['text']};margin-top:4px">{meta}</div>
@@ -474,7 +497,9 @@ def render(jobs, prefs, manage_url, st):
     n = len(jobs)
     # The inbox shows this after the subject. Without it, it shows the brand
     # and the heading again. The filler stops the body text from following it.
-    pre = escape(f"{jobs[0]['title']} at {jobs[0]['company']}" + (f", and {n - 1} more" if n > 1 else ""))
+    top = jobs[0]
+    pre = escape(top["title"] + (f" at {top['company']}" if top["company"] not in HIDE else "")
+                 + (f", and {n - 1} more" if n > 1 else ""))
     return f"""<!doctype html>
 <html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -489,7 +514,7 @@ def render(jobs, prefs, manage_url, st):
   <div style="font:700 13px {M};color:{C['muted']}">{escape(st['brand_name'])}</div>
   <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} new job{'s' if n != 1 else ''} for you</h1>
   <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. Best matches first.</p>
-  <table role="presentation" style="width:100%;border-collapse:collapse">{''.join(rows)}</table>
+  <table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
   </p>{support}
@@ -507,9 +532,11 @@ def render(jobs, prefs, manage_url, st):
 def subject_line(jobs, prefs):
     n = len(jobs)
     what = prefs["wants"][0] if len(prefs["wants"]) == 1 else "matching"
-    return (f"{n} new {what} job{'s' if n != 1 else ''}"
-            + (f" near {prefs['location']}" if prefs["location"] else "")
-            + (" or remote" if prefs["remote"] else ""))
+    what = re.sub(r"\s+jobs?$", "", what, flags=re.I)       # "marketing jobs" -> "marketing"
+    where = f" near {prefs['location']}" if prefs["location"] else ""
+    if prefs["remote"]:
+        where += " or remote" if prefs["location"] else ", remote included"
+    return f"{n} new {what} job{'s' if n != 1 else ''}{where}"
 
 
 def render_text(jobs, prefs, manage_url, st):
@@ -521,10 +548,10 @@ def render_text(jobs, prefs, manage_url, st):
              f"{', '.join(prefs['wants'])} - {where}. Best matches first.", ""]
     for j in jobs:
         posted = parse_date(j.get("posted"))
-        days = (NOW - posted).days if posted else None
+        days = max(0, (NOW - posted).days) if posted else None
         age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
         why = ", ".join(w for w in j["why"][:4] if w != "new")
-        lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x)]
+        lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
         lines += [f"  {j['url']}", ""]
     site = st["site_url"].rstrip("/") + "/"
@@ -614,8 +641,11 @@ def run_one(sub, db, searcher, st, args, who):
     print(f"  {who:<5} {len(found):>4} found, {len(jobs):>2} to send")
 
     if args.dry_run:
-        for j in jobs[:5]:
-            print(f"           {j['score']:>3}  {j['company'][:22]:<24} {j['title'][:50]}")
+        # GitHub Actions logs are public in a public repo, and job titles show
+        # what a person wants. Show them only on your own computer.
+        if not os.getenv("GITHUB_ACTIONS"):
+            for j in jobs[:5]:
+                print(f"           {j['score']:>3}  {j['company'][:22]:<24} {j['title'][:50]}")
         return "nothing" if not jobs else "skip"
 
     # Also tells us if the person unsubscribed while we searched.

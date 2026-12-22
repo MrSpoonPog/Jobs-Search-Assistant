@@ -38,9 +38,10 @@ Your personal internbot (`fetch.py`) does not change. This runs next to it.
 and mail from a Gmail address to strangers often goes to spam. A cheap
 `.co.uk` or `.uk` fixes both.
 
-**The data is never in this repo.** The repo is public. Subscriber details stay
-in Supabase. The workflow log shows a number for each person, never an email
-address or the jobs they want.
+**The data is never in this repo.** The repo is public, so its workflow logs
+are public too. Subscriber details stay in Supabase. In GitHub, the workflow log
+shows only a number and counts for each person, also in a dry run. It never
+shows an email address, the jobs a person wants, or the job titles found.
 
 ---
 
@@ -54,10 +55,16 @@ address or the jobs they want.
    [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
    If you ran an older copy of this file before, run the new one again. It
    adds the new columns and keeps your data.
-3. Go to **Project Settings**, then **API Keys**. Copy these:
+
+   The file also gives the secret key access to the 2 tables. New Supabase
+   projects do not do this by themselves. Without it, the daily run stops with
+   `42501` or `permission denied for table subscribers`.
+3. Go to **Project Settings**, then **API Keys**. Use the **Publishable and
+   secret API keys** tab. (The old anon and service_role keys on the legacy
+   tab also work, but Supabase is retiring them.) Copy these:
    - the **Project URL**
-   - the **anon / publishable** key. This one is public. It goes in `docs/config.js`.
-   - the **service_role / secret** key. This one is **secret**. It goes only
+   - the **publishable** key (`sb_publishable_...`). This one is public. It goes in `docs/config.js`.
+   - the **secret** key (`sb_secret_...`). This one is **secret**. It goes only
      in GitHub Secrets. Never put it in a file.
 
 ### 2. Resend (sending email)
@@ -123,16 +130,13 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `max_days_old` | Ignore adverts older than this, on both boards (14). Reed adverts with no date are ignored too |
 | `max_calls_per_source` | Most Reed and most Adzuna calls in one run (120 each) |
 
-### 5. Merge, then turn on the website
+Make these edits on the pull request branch before you merge, or on `main`
+after you merge.
 
-The new files are on a branch until you merge its pull request. GitHub Pages
-and the daily workflow both use `main`, so merge the pull request first.
+### 5. GitHub Secrets
 
-Then go to the GitHub repo, **Settings**, **Pages**. Source: **Deploy from a branch**.
-Branch: `main`, folder: `/docs`. Save. After a minute the page is at
-`https://mrspoonpog.github.io/Jobs-Search-Assistant/`.
-
-### 6. GitHub Secrets
+Do this before you merge. After the merge, the daily run can start the next
+morning, and without the secrets it fails.
 
 **Settings**, **Secrets and variables**, **Actions**. Add these next to the
 ones internbot already uses:
@@ -140,19 +144,40 @@ ones internbot already uses:
 | Secret | Value |
 |---|---|
 | `SUPABASE_URL` | the Project URL |
-| `SUPABASE_SERVICE_KEY` | the **secret** service_role key |
+| `SUPABASE_SERVICE_KEY` | the **secret** key |
 | `RESEND_API_KEY` | your Resend key |
 
 `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY` are already there.
+
+### 6. Merge, then turn on the website
+
+The new files are on a branch until you merge its pull request. GitHub Pages
+and the daily workflow both use `main`, so merge the pull request now.
+
+Then go to the GitHub repo, **Settings**, **Pages**. Source: **Deploy from a branch**.
+Branch: `main`, folder: `/docs`. Save. After a minute the page is at
+`https://mrspoonpog.github.io/Jobs-Search-Assistant/`.
 
 ### 7. Test it
 
 1. Sign up on your own page with your own email. Tap the confirmation link.
 2. GitHub, **Actions**, **subscriber emails**, **Run workflow**. Keep
-   "Dry run" ticked. The log shows what each person would get.
-3. Run it again with "Dry run" not ticked. Your first email arrives.
+   "Dry run" ticked. The log shows how many jobs it found for each person.
+   To see the job titles too, do the dry run on your computer (see Commands).
+3. Run it again with "Dry run" not ticked. If a job scores 35 or more, your
+   first email arrives. A second real run on the same day sends nothing. To
+   test again, use `--only` on your computer (see Commands).
 
-After that it runs every morning by itself.
+After that it runs every morning at 06:47 UTC (06:47 UK time in winter, 07:47
+in summer) while the repo has activity. GitHub can start a scheduled run late.
+See "GitHub stops idle schedules" below.
+
+If the workflow log shows `42501` or `permission denied for table`, run this
+in the Supabase SQL Editor:
+
+```sql
+grant select, insert, update, delete on public.subscribers, public.sent_jobs to service_role;
+```
 
 If the confirmation email does not arrive, run this in the Supabase SQL Editor:
 
@@ -170,6 +195,8 @@ A `403` or `422` from Resend usually means the domain is not verified yet or
 - **The first check** is at the next morning run after they confirm, on any
   day. If it finds a match, the first email goes out then.
 - **After that**, on their days: every weekday, Mondays and Thursdays, or Mondays.
+  If a day is missed (for example, the API limit stopped the run), they get
+  checked on the next weekday.
 - **No new jobs, no email.** A job is not sent to the same person again for
   90 days.
 - **Changing settings:** they fill in the form again with the same email. The
@@ -187,12 +214,12 @@ search. Each job then gets a score out of 100:
 
 | Points | For |
 |---|---|
-| 45, 28 or 12 | All words of a wanted job in the title (45), half of them or more (28), or all of them only in the description (12) |
+| 45, 28 or 12 | All words of a wanted job in the title (45); half of them or more in the title and the rest in the description (28); or all of them only in the description (12) |
 | 18 or 6 | A word for their level in the title (18), else 6. A senior title gets −15 instead when a student or graduate chose "any level" |
 | 20, 12 or 5 | Posted in the last 2 days (20), 7 days (12) or 14 days (5) |
 | 4 a skill, up to 12 | Each of their skills that the advert names |
 | 8 | Salary at or above their lowest salary |
-| 5 | Job type matches, when the board gives one |
+| 5 | Job type matches, when the board gives one. Full-time or part-time and permanent or contract are checked as 2 separate questions |
 | 10 or 6 | A local result (10), or a remote result that says remote (6) |
 
 The most is 100. A job needs `min_score` (35) to go in an email.
@@ -217,8 +244,15 @@ that does not say remote; an advert older than `max_days_old`.
 - **Resend free plan:** 100 emails a day, for job emails and confirmation
   emails together. That is about 50 daily subscribers, or more if most choose
   twice a week or weekly.
+- **GitHub stops idle schedules.** In a public repo, GitHub turns off
+  scheduled workflows after 60 days with no activity in the repo. This
+  workflow does not commit, and internbot commits only when it finds a new
+  job. Push a commit to `main` before 60 days pass. If a workflow stops, go
+  to **Actions**, select the workflow and turn it on again (GitHub shows a
+  button for this at the top of the workflow page).
 - **Supabase free plan** pauses a project after a week with no activity. The
-  daily run uses it, so this does not happen while the workflow runs.
+  daily run uses it, so this does not happen while the workflow runs. If the
+  workflow stops, Supabase pauses a week later.
 - **Spam protection.** The form has a hidden field for bots. One address gets
   at most 1 confirmation email every 10 minutes and 3 in 24 hours. The whole
   site sends at most 20 confirmation emails an hour and 50 a day. Change the
@@ -259,14 +293,27 @@ You collect personal data, so:
 
 ## Commands
 
+The preview needs no keys. The other commands need the same keys as the
+workflow, set in your terminal: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+`RESEND_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY`. On
+your computer, a dry run also shows the top 5 job titles for each person.
+
 ```bash
 python subscribers.py --preview email.html   # sample email, no keys needed
 ```
 
 ```bash
-python subscribers.py --dry-run              # real search, sends nothing
+python subscribers.py --dry-run              # real search for everyone, sends nothing
 ```
 
 ```bash
-python subscribers.py --only you@example.com --force   # just you, any day
+python subscribers.py --only you@example.com --force --dry-run   # just you, any day, sends nothing
+```
+
+A run without `--dry-run` sends real email and saves the jobs as sent. It
+also deletes unconfirmed sign-ups older than 7 days and history older than
+90 days.
+
+```bash
+python subscribers.py --only you@example.com --force   # just you, any day, sends a REAL email
 ```

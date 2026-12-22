@@ -163,7 +163,8 @@ select {
   border: solid var(--btn-ink); border-width: 0 3px 3px 0; transform: rotate(45deg);
 }
 .opt input[type="radio"]:checked + .box::after {
-  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--btn-ink);
+  /* a border, not a background: Windows high contrast mode keeps borders */
+  content: ""; width: 0; height: 0; border: 4px solid var(--btn-ink); border-radius: 50%;
 }
 .opt input:checked ~ .txt { color: var(--strong); }
 .opt input:focus-visible + .box { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -191,7 +192,9 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   font: 700 19px/1 var(--read); letter-spacing: 0.01em; cursor: pointer;
   color: var(--btn-ink); background: var(--btn); text-decoration: none;
-  border: 0; border-radius: 6px; padding: 16px 28px;
+  /* transparent border: invisible here, but Windows high contrast mode draws it,
+     so a button still looks like a button there */
+  border: 2px solid transparent; border-radius: 6px; padding: 14px 26px;
   box-shadow: 0 4px 0 var(--btn-edge);
   transition: transform 80ms ease, box-shadow 80ms ease, filter var(--fade);
 }
@@ -201,12 +204,12 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 
 /* second-level button: outlined, same shape and edge, less weight */
 .btn.alt {
-  color: var(--head); background: transparent;
-  box-shadow: inset 0 0 0 2px var(--head), 0 4px 0 var(--btn-edge);
-  padding: 13px 22px; font-size: 17px;
+  color: var(--head); background: transparent; border-color: var(--head);
+  box-shadow: 0 4px 0 var(--btn-edge);
+  padding: 11px 20px; font-size: 17px;
 }
-.btn.alt:hover { color: var(--strong); filter: none; box-shadow: inset 0 0 0 2px var(--strong), 0 4px 0 var(--btn-edge); }
-.btn.alt:active { box-shadow: inset 0 0 0 2px var(--head), 0 1px 0 var(--btn-edge); }
+.btn.alt:hover { color: var(--strong); filter: none; border-color: var(--strong); }
+.btn.alt:active { box-shadow: 0 1px 0 var(--btn-edge); }
 
 .submit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 26px; }
 .fine { font-size: 16px; color: var(--muted); margin: 0; }
@@ -222,6 +225,11 @@ details.more .inner { margin-top: 20px; padding-left: 18px; border-left: 2px sol
 .done h2 { font-size: 34px; }
 
 [hidden] { display: none !important; }
+
+/* Windows high contrast mode drops background images: give selects their own arrow back. */
+@media (forced-colors: active) {
+  select { appearance: auto; padding-right: 14px; }
+}
 
 /* --- sample email ------------------------------------------------------- */
 
