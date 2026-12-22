@@ -76,8 +76,8 @@ shows an email address, the jobs a person wants, or the job titles found.
 2. Make a free account at resend.com. Go to **Domains**, add your domain and
    add the DNS records it shows you at your registrar. Wait for "Verified".
 3. Go to **API Keys**, then **Create API Key**, and choose "Sending access".
-   Copy the key now: Resend shows it only once. You need it in the next step
-   and in step 5.
+   Copy the key now: Resend shows it only once. You need it in the next step,
+   in step 5, and for a real test on your computer.
 4. Back in Supabase, open a **new** SQL query. Change `re_YOUR_KEY_HERE` to
    your Resend key and `your-domain.co.uk` to your domain. Then run it. Do not
    save the key in any file:
@@ -209,7 +209,14 @@ select id, status_code, content from net._http_response order by id desc limit 1
 A `403` or `422` from Resend usually means the domain is not verified yet or
 `email_from` does not use that domain. After you fix it, wait 10 minutes,
 then sign up again. One address gets at most 1 confirmation email every 10
-minutes and 3 in 24 hours. Emails that failed count too.
+minutes and 3 in 24 hours. Emails that failed count too. If you already
+signed up 3 times today, run this first, with your own address. It keeps
+your settings:
+
+```sql
+update public.subscribers set confirm_count = 0, confirm_sent_at = null
+ where email = lower('you@example.com');
+```
 
 ---
 
@@ -236,8 +243,8 @@ minutes and 3 in 24 hours. Emails that failed count too.
 ### How jobs are picked
 
 Each person's job titles (up to 3) are searched on Reed and Adzuna near their
-location. People who search for the same thing in the same place share one
-search. Each job then gets a score out of 100:
+location. People who search for the same thing in the same place, with the same
+distance, share one search. Each job then gets a score out of 100:
 
 | Points | For |
 |---|---|
@@ -257,13 +264,17 @@ the start of a word, so "admin" finds "Administrator".
 
 Words such as "jobs", "roles" and "vacancies" are taken out of the wanted
 job, so "marketing jobs" and "jobs in marketing" both search for "marketing".
+"admin jobs in Leeds" searches for "admin" when Leeds is the person's place.
+Other words after "in" stay, so "engineer roles in renewable energy" searches
+for "engineer renewable energy".
 
 These remove a job: the wanted job is not in the title or description; a
 senior title for someone who wants internship, entry level or junior (a
 word that the person asked for, such as "head" in "head chef", does not
 count, and "manager", "lead" and "architect" do not count when the title
-also says "graduate", "trainee", "apprentice" or "junior"; "Apprenticeship
-Manager" and "Placement Lead" run a scheme, so they stay senior); no
+also says "graduate", "trainee", "apprentice" or "junior", or ends with a
+scheme word, as in "Product Manager Intern"; "Apprenticeship Manager" and
+"Placement Lead" run a scheme, so they stay senior); no
 internship word in the title for someone who wants an internship; a known
 salary under their lowest; a known job type that is wrong; a remote result
 that does not say remote; an advert older than `max_days_old`.
@@ -285,7 +296,8 @@ salary: it does not show in the email, and it does not remove an ad.
 - **Resend free plan:** 100 emails a day, for job emails and confirmation
   emails together. That is about 50 daily subscribers, or more if most choose
   twice a week or weekly. When Resend says the limit is reached, the run
-  stops sending. The people not emailed go first on the next run.
+  stops sending. The people not emailed go first on the next run. If
+  Resend does not answer 2 times, the run also stops: the same thing happens.
 - **Failures are tried again.** If a send fails, or no job board answers,
   that person is not marked as checked, so the next run tries them again.
 - **GitHub stops idle schedules.** In a public repo, GitHub turns off
@@ -337,10 +349,14 @@ You collect personal data, so:
 
 ## Commands
 
-The preview needs no keys. The other commands need the same keys as the
-workflow, set in your terminal: `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
-`RESEND_API_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY`. On
-your computer, a dry run also shows the top 5 job titles for each person.
+The preview needs no keys. A dry run needs `SUPABASE_URL`,
+`SUPABASE_SERVICE_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY`,
+set in your terminal. On your computer, it also shows the top 5 job titles
+for each person.
+
+A real run also needs `RESEND_API_KEY`. If you did not keep it, make a new
+key in Resend (step 2, point 3). Without it, the email goes through Gmail
+(`SMTP_USER`), so it does not test Resend.
 
 ```bash
 python subscribers.py --preview email.html   # sample email, no keys needed

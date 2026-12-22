@@ -201,7 +201,8 @@ declare
   v_line  text := case when p_is_update
                        then 'Someone asked to change the settings for your job emails. If this was you, open the link below. Then press Confirm on that page to apply the new settings.'
                        else 'Open the link below. Then press Confirm on that page. After that, I check for new job ads on the days you chose. If I find job ads that fit your settings, I email them to you.' end;
-  v_btn   text := case when p_is_update then 'Apply my changes' else 'Confirm my email' end;
+  -- The button only opens the page; the person confirms there.
+  v_btn   text := 'Open the confirmation page';
   v_foot  text := case when p_is_update
                        then 'The link works for 7 days. If you did not ask for this, ignore this email. Your current settings stay as they are.'
                        else 'The link works for 7 days. If you did not ask for this, ignore this email. Nothing happens, and I delete the details after 7 days.' end;

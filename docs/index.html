@@ -40,7 +40,7 @@
           </div>
           <div class="row">
             <div class="field">
-              <label for="location">Where <span class="hint">(town or postcode)</span></label>
+              <label for="location">Where <span class="hint">(town or postcode; empty means all of the UK)</span></label>
               <input id="location" name="location" type="text" maxlength="60" autocomplete="address-level2" placeholder="Manchester">
             </div>
             <div class="field">
@@ -136,7 +136,7 @@
 
         <div class="done" id="done" hidden tabindex="-1">
           <h2>Check your inbox</h2>
-          <p>I sent a link to <strong id="sent-to"></strong>. Open the link and press <strong>Confirm</strong>. If you are new, I check for job ads at my next run, early in the morning (UK time).</p>
+          <p>I sent a link to <strong id="sent-to"></strong>. Open the link. Then press <strong>Confirm</strong> on that page. If you are new, I check for job ads at my next run, early in the morning (UK time).</p>
           <p class="fine">Wrong address? <a href="./" id="again">Send the form again</a> with the correct address.</p>
           <p class="fine">Nothing after a few minutes? Look in spam or promotions.</p>
           <p class="fine">Did you send the form again in less than 10 minutes, or more than 3 times in 1 day? Then I did not send a new link, and I kept your earlier settings. Use the last link that I sent.</p>
@@ -157,7 +157,7 @@
         <h2 id="diff-h">What makes it different</h2>
         <ul class="points">
           <li><strong>Only close matches</strong>Each job ad must contain all the words of a job you asked for, in the title or the text. Title matches count most when I sort the job ads. If you choose internship, entry level or junior, I do not send job ads for senior jobs.</li>
-          <li><strong>No repeats</strong>Once I send you a job ad, I do not send it again for 90 days, even if a site posts it again in the same town. If the same employer posts the same job in another town, I can send it after 3 weeks.</li>
+          <li><strong>No repeats</strong>I do not send you the same job ad again for 90 days, even if a site posts it again in the same town. If the same employer posts the same job in another town, I can send it 3 weeks after the last one.</li>
           <li><strong>No new job ads, no email</strong>A quiet week means a quiet inbox.</li>
           <li><strong>Only the details I need</strong>I keep only the details I need to send your job emails. When you unsubscribe, I delete all of them.</li>
         </ul>
@@ -251,7 +251,8 @@
       // The first number counts: "about 25k", "£25,000", "25-30k". "25k" and "25" mean £25,000 a year.
       const m = f.min_salary.value.replace(/[£,\s]/g, "").toLowerCase().match(/(\d+(?:\.\d+)?)(k?)/);
       let salary = m ? parseFloat(m[1]) : NaN;
-      if (m && (m[2] || salary < 1000)) salary = salary * 1000;
+      // "25" means 25k; 200 to 999 is likely a day rate: keep it, so it filters nothing
+      if (m && (m[2] || salary < 200)) salary = salary * 1000;
       salary = Math.round(salary);
       const prefs = {
         first_name: f.first_name.value.trim().slice(0, 40),

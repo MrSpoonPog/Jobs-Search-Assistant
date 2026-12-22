@@ -74,10 +74,12 @@ SENIOR = ["senior", "snr", "sr", "principal", "head of", "head",
 # "Graduate Architect") or the person asked for that word.
 SENIOR_SOFT = ["lead", "manager", "architect", "staff engineer", "staff scientist",
                "staff software engineer"]
-# Words for the person in the job, not for a scheme: "Apprenticeship Manager"
-# and "Placement Lead" run a scheme, so they stay senior.
+# Words for the person in the job.
 ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "junior",
               "entry level", "entry-level"]
+# Scheme words name the job only when they come last: "Product Manager Intern"
+# is an intern, but "Internship Manager" and "Placement Lead" run a scheme.
+SCHEME = r"(?:intern|internship|placement|apprenticeship)s?"
 
 # Which weekdays each frequency goes out on (Monday = 0).
 SEND_DAYS = {"daily": {0, 1, 2, 3, 4}, "twice_weekly": {0, 3}, "weekly": {0}}
@@ -178,13 +180,21 @@ class DB:
 # preferences - never trust what came in from the public form
 # ----------------------------------------------------------------------------
 
-def want_core(w):
+def want_core(w, place=""):
     """ "marketing jobs", "jobs in marketing", "a role as a nurse" -> the job
-    itself. Every word must be in the ad, and ads rarely say "jobs"."""
+    itself. Every word must be in the ad, and ads rarely say "jobs".
+    "admin jobs in Leeds" -> "admin" when Leeds is the person's place;
+    "engineer roles in renewable energy" -> "engineer renewable energy"."""
     w = re.sub(r"^(?:an?\s+)?(?:jobs?|roles?|positions?|vacanc(?:y|ies))\s+(?:in|as)\s+(?:an?\s+)?", "", w.strip(), flags=re.I)
-    w = re.sub(r"\s+(?:jobs?|roles?|positions?|vacanc(?:y|ies))(?:\s+(?:in|near|around)\b.*)?[\s.!]*$",
-               "", w, flags=re.I)
-    return w.strip(" .!")
+    m = re.search(r"\s+(?:jobs?|roles?|positions?|vacanc(?:y|ies))(?:\s+(in|near|around)\s+(.*?))?[\s.!?]*$",
+                  w, flags=re.I)
+    if m:
+        head, prep, tail = w[:m.start()], (m.group(1) or "").lower(), (m.group(2) or "").strip(" .!?")
+        here = {x.strip().lower() for x in (place, place.split(",")[0]) if x.strip()}
+        if prep == "in" and tail and tail.lower() not in here | {"me", "uk", "the uk"}:
+            head = f"{head} {tail}"       # a sector, not the place
+        w = head
+    return w.strip(" .!?")
 
 
 def clean_prefs(p):
@@ -197,7 +207,7 @@ def clean_prefs(p):
         v = str(p.get(key) or "")
         return v if v in allowed else default
 
-    wants = [want_core(w) for w in re.split(r"[,;/\n]| or ", text("wants", 200))]
+    wants = [want_core(w, text("location", 60)) for w in re.split(r"[,;/\n]| or ", text("wants", 200))]
     wants = [w for w in wants if len(w) > 1][:3]
     skills = [s.strip() for s in re.split(r"[,;\n]", text("skills", 200)) if len(s.strip()) > 1][:10]
     try:
@@ -409,8 +419,10 @@ def score(job, prefs):
     asked = " ".join(norm(w) for w in prefs["wants"])
     hard = [w for w in SENIOR if not base.word_hit([w], asked)]
     soft = [w for w in SENIOR_SOFT if not base.word_hit([w], asked)]
-    senior_title = base.word_hit(hard, title) or (
-        base.word_hit(soft, title) and not base.word_hit(ENTRY_MARK, title))
+    soft_alt = "|".join(re.escape(w) for w in soft)
+    entry_title = base.word_hit(ENTRY_MARK, title) or (
+        soft and re.search(rf"(?<!\w)(?:{soft_alt})(?!\w).*(?<!\w){SCHEME}(?!\w)", title))
+    senior_title = base.word_hit(hard, title) or (base.word_hit(soft, title) and not entry_title)
     if level in ("intern", "entry", "junior") and senior_title:
         return None, None
     if level == "intern" and not base.word_hit(LEVEL_WORDS["intern"], title):
@@ -540,7 +552,7 @@ F = "'Source Sans 3','Segoe UI',Arial,sans-serif"
 M = "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace"
 
 
-def render(jobs, prefs, manage_url, st):
+def render(jobs, prefs, manage_url, st, email=""):
     """The job email. Links are underlined, the only filled shape is none:
     each job title IS the link, so nothing looks clickable that is not."""
     hi = f"Hi {escape(prefs['first_name'])}" if prefs["first_name"] else "Hi"
@@ -608,7 +620,7 @@ def render(jobs, prefs, manage_url, st):
   </p>{support}
   <p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.<br>
-    To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with this email address.<br>
+    To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with {f'<span style="color:inherit;white-space:nowrap">{escape(email)}</span>' if email else 'this email address'}. Your new settings replace all your earlier settings, so type all of them again.<br>
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
 </div>
@@ -629,7 +641,7 @@ def subject_line(jobs, prefs):
     return f"{n} new {what} job ad{'s' if n != 1 else ''}{where} · {NOW:%a} {NOW.day} {NOW:%b}"
 
 
-def render_text(jobs, prefs, manage_url, st):
+def render_text(jobs, prefs, manage_url, st, email=""):
     """The plain-text part. Same content as the HTML, for text-only readers."""
     n = len(jobs)
     hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
@@ -650,7 +662,9 @@ def render_text(jobs, prefs, manage_url, st):
     if support:
         lines += ["One person runs this for free. If it helps you, you can support it. It is optional."] + support + [""]
     lines += [f"You get this because you signed up at {st['brand_name']}.",
-              f"To change your settings, send the form again with this email address: {site}",
+              f"To change your settings, send the form again with {email or 'this email address'}.",
+              "Your new settings replace all your earlier settings, so type all of them again.",
+              f"The form: {site}",
               f"Unsubscribe and delete my details: {manage_url}"]
     return "\n".join(lines)
 
@@ -668,19 +682,26 @@ def send(to, subject, html, text, manage_url, st, once_key=""):
             # If a send times out but did go out, a retry with the same key
             # does not send it again (Resend keeps the key for 24 hours).
             auth["Idempotency-Key"] = once_key
-        for attempt in (1, 2):
+        timeouts = 0
+        for attempt in (1, 2, 3):
             try:
                 r = requests.post("https://api.resend.com/emails", timeout=TIMEOUT, headers=auth,
                                   json={"from": st["email_from"], "to": [to], "subject": subject,
                                         "html": html, "text": text, "headers": headers})
             except (requests.Timeout, requests.ConnectionError):
-                # It may have gone out. The same Idempotency-Key stops a second copy.
-                if attempt == 2:
-                    raise
+                # It may still go out. Wait, then try with the same Idempotency-Key:
+                # Resend does not send a second copy. No answer twice: Resend is
+                # down, so stop the run; the people not emailed go first next time.
+                timeouts += 1
+                if timeouts == 2 or attempt == 3:
+                    raise SendLimit("Resend did not answer")
+                time.sleep(5)
                 continue
-            if r.status_code != 429:
+            # 409 "concurrent": Resend is still sending the first try with this key
+            busy = r.status_code == 409 and "concurrent" in r.text
+            if not (r.status_code == 429 or busy) or attempt == 3:
                 break
-            time.sleep(2)                    # 2 a second is the limit: wait once
+            time.sleep(5 if busy else 2)     # 2 a second is the limit
         if r.status_code == 429:
             raise SendLimit(r.text[:200])
         if r.status_code >= 300:
@@ -726,7 +747,8 @@ def preview(path, st):
     ]
     st = {**st, "coffee_url": st["coffee_url"] or "https://ko-fi.com/",
           "monthly_url": st["monthly_url"] or "https://ko-fi.com/"}
-    html = render(jobs, prefs, st["site_url"].rstrip("/") + "/unsubscribe.html?token=preview", st)
+    html = render(jobs, prefs, st["site_url"].rstrip("/") + "/unsubscribe.html?token=preview", st,
+                  email="sam@example.com")
     # The sign-up page shows this file in a frame: links must open a new tab,
     # not load inside the frame.
     html = html.replace("<head>", '<head><base target="_blank">', 1)
@@ -781,8 +803,8 @@ def run_one(sub, db, searcher, st, args, who):
     manage = st["site_url"].rstrip("/") + f"/unsubscribe.html?token={sub['manage_token']}"
     once = hashlib.sha256(f"{sub['id']}|{'|'.join(sorted(j['key'] for j in jobs))}".encode()).hexdigest()
     try:
-        send(sub["email"], subject_line(jobs, prefs), render(jobs, prefs, manage, st),
-             render_text(jobs, prefs, manage, st), manage, st, once_key=once)
+        send(sub["email"], subject_line(jobs, prefs), render(jobs, prefs, manage, st, sub["email"]),
+             render_text(jobs, prefs, manage, st, sub["email"]), manage, st, once_key=once)
     except Exception as e:                                       # noqa: BLE001
         # Not sent, so not checked: this person goes first on the next run.
         try:

@@ -121,7 +121,7 @@ h1 { font-size: clamp(2.25rem, 6.4vw, 3.375rem); font-weight: 900; letter-spacin
 .row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: end; }
 /* in em, so the row stacks earlier when the browser text is bigger:
    "Internship or placement" must not be cut off */
-@media (max-width: 45em) { .row { grid-template-columns: 1fr; } }
+@media (max-width: 46em) { .row { grid-template-columns: 1fr; } }
 
 label, .label {
   display: block; margin-bottom: 6px;
@@ -133,6 +133,7 @@ input[type="text"], input[type="email"], input[type="number"], select {
   width: 100%; font: 400 1.1875rem/1.4 var(--read); color: var(--strong);
   background: var(--well); border: 2px solid var(--muted); border-radius: 6px;
   padding: 11px 14px; transition: border-color var(--fade);
+  scroll-margin-top: 2.5em;            /* focus after an error: the label stays in view */
 }
 input:hover, select:hover { border-color: var(--text); }
 input:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }

@@ -102,8 +102,10 @@
         show("ok");
       } catch (e) {
         // A failed request is not a dead link: the link can still work.
-        if (!document.getElementById("fail").hidden)
-          document.querySelector("#fail p").textContent = "It did not work again. Your link can still work. Try again in a few minutes.";
+        if (!document.getElementById("fail").hidden) {
+          document.querySelector("#fail h1").textContent = "Something went wrong again";
+          document.querySelector("#fail p").textContent = "Your link can still work. Try again in a few minutes.";
+        }
         show("fail");
       }
     }
