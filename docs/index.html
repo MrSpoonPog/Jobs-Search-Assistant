@@ -136,10 +136,10 @@
 
         <div class="done" id="done" hidden tabindex="-1">
           <h2>Check your inbox</h2>
-          <p>I sent a link to <strong id="sent-to"></strong>. Open the link. Then press <strong>Confirm</strong> on that page. If you are new, I check for job ads at my next run, early in the morning (UK time).</p>
+          <p>I sent a link to <strong id="sent-to"></strong>. Open the link. Then press <strong>Confirm</strong> on that page. If you are new, I check for job ads at my first run after you press Confirm, early in the morning (UK time).</p>
           <p class="fine">Wrong address? <a href="./" id="again">Send the form again</a> with the correct address.</p>
           <p class="fine">Nothing after a few minutes? Look in spam or promotions.</p>
-          <p class="fine">Did you send the form again in less than 10 minutes, or more than 3 times in 1 day? Then I did not send a new link, and I kept your earlier settings. Use the last link that I sent.</p>
+          <p class="fine">Did you send the form again in less than 10 minutes, or more than 3 times in 1 day? Then I did not send a new link, and I kept your earlier settings. Use the last link that I sent. If you used it already, wait 10 minutes and send the form again. After 3 links in 1 day, wait 1 day.</p>
         </div>
       </div>
 
@@ -224,6 +224,7 @@
       err.textContent = msg;
       err.classList.add("show");
       if (field) field.focus();
+      else err.scrollIntoView({ block: "nearest" });   // a server error below the screen
     }
 
     function clearError() {

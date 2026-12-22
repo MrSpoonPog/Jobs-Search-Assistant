@@ -18,6 +18,9 @@
     }
   });
 
+  // A promise to answer by email only when there is an address to email.
+  if (!cfg.contactEmail) document.querySelectorAll("[data-needs-contact]").forEach((el) => { el.hidden = true; });
+
   // Sign the maker's note, or hide the signature line if no name is set.
   document.querySelectorAll("[data-maker]").forEach((el) => {
     if (cfg.makerName) el.textContent = cfg.makerName;

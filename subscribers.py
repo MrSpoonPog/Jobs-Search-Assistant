@@ -195,6 +195,14 @@ PLACE_WORDS = {"me", "my", "your", "our", "this", "here", "local", "area", "near
                "north", "south", "east", "west", "midlands"}
 
 
+def singular(words):
+    """ "care homes" -> "care home", "charities" -> "charity": a long word
+    matches only the start of a word, so a plural misses the singular.
+    "physics", "campus", "analysis" and "business" are not plurals. "sales"
+    stays, because "sale" (4 letters) must be a whole word: "Salesperson"."""
+    return re.sub(r"(?<=[a-z]{3})(?<![sui])(?<!ic)(?<!\bsale)(ie)?s\b", lambda m: "y" if m.group(1) else "", words)
+
+
 def want_core(w, place=""):
     """ "marketing jobs", "jobs in marketing", "a role as a nurse" -> the job
     itself. Every word must be in the ad, and ads rarely say "jobs".
@@ -205,6 +213,8 @@ def want_core(w, place=""):
                typed, flags=re.I)
     if w != typed:                       # "jobs in the energy sector" -> "energy"
         w = re.sub(r"\s+(?:sector|industry|field)s?$", "", w, flags=re.I)
+        if w == w.lower() and not set(re.findall(r"\w+", w)) & (PLACE_WORDS | set(re.findall(r"\w+", place.lower()))):
+            w = singular(w)              # "jobs in care homes" -> "care home"
     m = re.search(r"\s+(?:jobs?|roles?|positions?|vacanc(?:y|ies))(?:\s+(in|near|around)\s+(.*?))?[\s.!?]*$",
                   w, flags=re.I)
     if m:
@@ -215,10 +225,7 @@ def want_core(w, place=""):
         # make every job ad fail, and the person would get nothing and not know why.
         if (prep == "in" and tail and tail == tail.lower()
                 and not set(re.findall(r"\w+", tail)) & (PLACE_WORDS | set(re.findall(r"\w+", place.lower())))):
-            # "care homes" -> "care home", "charities" -> "charity": a long word
-            # matches only the start of a word, so a plural misses the singular.
-            # After the place check, so "leeds" is never cut to "leed".
-            tail = re.sub(r"(?<=[a-z]{3})(?<!s)(ie)?s\b", lambda m: "y" if m.group(1) else "", tail)
+            tail = singular(tail)        # after the place check: "leeds" stays
             head = f"{head} {tail}"
         w = head
     return w.strip(" .!?")

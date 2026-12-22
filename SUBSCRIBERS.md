@@ -76,6 +76,12 @@ shows an email address, the jobs a person wants, or the job titles found.
 1. Buy a domain if you do not have one.
 2. Make a free account at resend.com. Go to **Domains**, add your domain and
    add the DNS records it shows you at your registrar. Wait for "Verified".
+   Then add 2 more things at your registrar:
+   - A TXT record with the name `_dmarc` and the value `v=DMARC1; p=none;`.
+     It helps stop other people from sending fake email from your domain.
+   - Email forwarding from `jobs@your-domain.co.uk` to an inbox you read.
+     Most registrars have this for free. People sometimes reply "stop"; if
+     the reply bounces, they often press "Report spam" instead.
 3. Go to **API Keys**, then **Create API Key**, and choose "Sending access".
    Copy the key now: Resend shows it only once. You need it in the next step,
    in step 5, and for a real test on your computer.
@@ -134,7 +140,7 @@ makerName: "Your first name",          // signs the "Why I made this" note
 
 | Key | What it does |
 |---|---|
-| `brand_name` | Name in the emails (Low Noise). Change it in `docs/config.js` and the database too |
+| `brand_name` | Name in the emails (Low Noise). If you change it, also change `brand` in `docs/config.js` and `brand_name` in the database (step 2) |
 | `site_url` | Address of the sign-up page, used for links |
 | `email_from` | Sender. Must use your verified Resend domain |
 | `coffee_url`, `monthly_url` | Support buttons in the emails. Empty hides them |
@@ -182,9 +188,11 @@ Branch: `main`, folder: `/docs`. Save. After a minute the page is at
    confirmation email, then press **Confirm** on the page that opens. Wait
    until it says "Confirmed".
 2. GitHub, **Actions**, **subscriber emails**, **Run workflow**. Keep
-   "Dry run" ticked. The log shows how many jobs it found for each person.
+   "Dry run" ticked. When the run has a green tick, click it, then **run**,
+   then **Send subscriber digests**. That step shows how many jobs it found
+   for each person.
    To see the job titles too, do the dry run on your computer (see Commands).
-3. Run it again with "Dry run" not ticked. The last line of the log says
+3. Run it again with "Dry run" not ticked. The last line of that step says
    `sent 1` when your email went out (look in spam too), `nothing new for 1`
    when no job scored 35 or more (the dry run said `0 to send`), or
    `failed 1`, with the reason on a line above. A second real run on the same day sends nothing. To
@@ -279,8 +287,9 @@ no place word (such as "local", "north" or "england") and share no word with
 the person's place. "the" at the start and "sector", "industry", "field" or
 "area" at the end are taken out. So "engineer roles in renewable energy"
 searches for "engineer renewable energy", and "engineer jobs in the energy
-sector" for "engineer energy". A plural is made singular, so "nurse jobs in
-care homes" finds "Care Home". "jobs in the energy sector" searches for
+sector" for "engineer energy". A plural after "in" is made singular, so "nurse
+jobs in care homes" finds "Care Home". Words such as "physics", "business"
+and "sales" stay as they are. "jobs in the energy sector" searches for
 "energy".
 
 These remove a job: the wanted job is not in the title or description; a
