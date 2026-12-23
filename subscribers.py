@@ -847,7 +847,7 @@ JOB_FAMILIES = {
     "retail": r"retail|sales assistants?|shop|stores? (?:assistant|colleague|associate|staff|manager|supervisor)s?"
               r"|customer assistants?|cashiers?|checkout|shop floor|sales floor|merchandis\w*",
     "customer service": r"customer (?:service|services|support|advisor|adviser|experience)|call cent(?:re|er)"
-                        r"|contact cent(?:re|er)",
+                        r"|contact cent(?:re|er)|service (?:advisor|adviser)s?",
     "it": r"it (?:support|technician|engineer|analyst|helpdesk|service desk|apprentice|manager)s?|ict|help ?desk"
           r"|service desk|desktop (?:support|engineer|analyst)s?|technical support|(?:1st|2nd|3rd|first|second|third) line"
           r"|systems? (?:administrator|admin|engineer|analyst)s?|network (?:engineer|administrator|technician)s?"
@@ -875,12 +875,15 @@ JOB_FAMILIES = {
                    r"|aerospace|automotive) engineers?",
     "mechanic": r"mechanics?|(?:vehicle|motor|car|hgv|plant|bus|fleet|mobile) (?:mechanic|technician|fitter)s?"
                 r"|mot (?:tester|technician)s?|tyre fitters?",
-    "hgv": r"hgv|lgv|class (?:1|2|one|two)|c ?\+ ?e|cat(?:egory)? c|tipper|artic",
+    # Driving jobs only: an "HGV Technician" mends lorries.
+    "hgv": r"(?:hgv|lgv)(?! (?:technician|mechanic|fitter|driving instructor|instructor|trainer)s?(?!\w))"
+           r"|class (?:1|2|one|two)|c ?\+ ?e|cat(?:egory)? c|tipper|artic",
     "delivery": r"delivery drivers?|van drivers?|couriers?|multi ?drop|parcel|last mile",
     "warehouse": r"warehouse|fork ?lifts?|flt|reach truck|counterbalance|pickers?|packers?|picking|packing|goods in",
     "bus": r"bus drivers?|coach drivers?|pcv",
     "training": r"(?:nvq|trainer|training|apprenticeship|end point|epa|skills|learning|vocational|qualifications?"
-                r"|teaching) assessors?|assessor trainers?|trainer assessors?|trainers?|tutors?|learning and development",
+                r"|teaching) assessors?|assessor trainers?|trainer assessors?|trainers?|tutors?|learning and development"
+                r"|driving instructors?",
     "insurance": r"(?:claims?|damage|motor|loss|property|insurance) assessors?|loss adjusters?|claims? handlers?",
     "health assessment": r"(?:disability|pip|health|occupational|clinical|functional|mental health|needs) assessors?"
                          r"|assessment practitioners?",
@@ -911,6 +914,47 @@ def other_job(phrase, title):
     both name a job family, and they share none."""
     want, have = families(phrase), families(title)
     return bool(want and have and not want & have)
+
+
+# A job abroad. Every part of the board's place field is a foreign place
+# ("Dubai", "Madrid, Spain"), or the title ends with one ("Maths Teacher -
+# Earn £40k+ in Dubai", "Civil Engineer - Overseas (Middle East)"). UK places
+# such as "Bishop Auckland", "Denmark Hill" and "New York, Tyne and Wear" stay,
+# and in a title a place counts only after "in", "-", "(", ",", "/" or "|"
+# and before the end or a mark, so "Turkey Processing Operative", "Overseas
+# Sales Manager" and "Teacher - New York Primary School" stay. No UK place
+# name is in the list: not Boston, Melbourne, Perth or "Ireland".
+ABROAD_PLACES = (
+    r"overseas|abroad|middle east|the gulf|dubai|abu dhabi|sharjah|uae|united arab emirates|saudi arabia|saudi|riyadh"
+    r"|jeddah|qatar|doha|kuwait|bahrain|oman|muscat|egypt|cairo|singapore|hong kong|malaysia|kuala lumpur|thailand"
+    r"|bangkok|vietnam|hanoi|ho chi minh|china|shanghai|beijing|shenzhen|japan|tokyo|south korea|seoul|taiwan"
+    r"|india|bangalore|bengaluru|mumbai|delhi|hyderabad|pune|chennai|australia|sydney|perth,? (?:wa|australia)"
+    r"|brisbane|new zealand|auckland|canada|toronto|vancouver|montreal|usa|united states|new york|san francisco"
+    r"|los angeles|germany|berlin|munich|frankfurt|hamburg|france|paris|netherlands|amsterdam|rotterdam|belgium"
+    r"|brussels|spain|madrid|barcelona|portugal|lisbon|italy|milan|switzerland|zurich|geneva|austria|vienna"
+    r"|sweden|stockholm|norway|oslo|denmark|copenhagen|finland|helsinki|poland|warsaw|krakow|czech republic"
+    r"|czechia|prague|hungary|budapest|romania|bucharest|greece|athens|cyprus|malta|south africa|cape town"
+    r"|johannesburg|nigeria|lagos|kenya|nairobi|republic of ireland|dublin|cork, ireland|europe|asia|africa")
+ABROAD_PART = re.compile(rf"(?:the )?(?:{ABROAD_PLACES})")
+ABROAD_TITLE = re.compile(rf"(?:(?<!\w)in|[-(,/|])\s*(?:the )?(?:{ABROAD_PLACES})(?=\s*(?:$|[-(),/|]))")
+# "Remote (UK/Europe)", "London, UK or Dublin": open to someone in the UK.
+UK_TOO = re.compile(r"(?<!\w)(?:uk|u\.k|united kingdom|great britain|britain|england|scotland|wales|northern ireland"
+                    r"|london|gb)(?!\w)")
+
+
+def abroad(job, prefs):
+    """The place in the job's place field or title end, if it is abroad and the person did not ask for it."""
+    place_field, title = norm(job.get("location") or ""), norm(job["title"])
+    parts = [x.strip() for x in re.split(r"[-,/|()]", place_field) if x.strip()]
+    if parts and all(ABROAD_PART.fullmatch(x) for x in parts):
+        place = parts[0]
+    else:
+        m = ABROAD_TITLE.search(title) if not UK_TOO.search(title) else None
+        if not m:
+            return None
+        place = re.sub(r"^(?:in|[-(,/|])\s*(?:the )?", "", m.group())
+    asked = norm(" ".join([prefs.get("location") or ""] + list(prefs.get("wants") or [])))
+    return None if re.search(rf"(?<!\w){re.escape(place)}(?!\w)", asked) else place
 
 
 # NHS Jobs gives most bank and locum pay as pounds and pence with no unit.
@@ -1320,6 +1364,8 @@ def score(job, prefs):
     # Any board: Adzuna also gets ads from NHS Jobs and other public boards.
     if internal_only(title, desc):
         return None, "internal only"
+    if abroad(job, prefs):
+        return None, "abroad"
     # The title only: an ad text says "no sales experience needed" or "no
     # agencies, please" in an ad that the person wants.
     if any(re.search(left_out_rx(t), title) for t in prefs["exclude"]):

@@ -390,6 +390,12 @@ These remove a job:
 - The ad asks the job seeker to take payments into their own bank account
   and send them on ("receive payments from our clients into your own bank
   account and forward them"). This is a money mule scam.
+- The job is abroad: every part of the board's place field is a foreign
+  place ("Dubai", "Madrid, Spain"), or the title ends with one ("Maths
+  Teacher - Earn £40k+ in Dubai"). UK places with a foreign name, such as
+  "Bishop Auckland" and "Denmark Hill", stay. So does a title that also
+  names the UK ("Remote (UK/Europe)"), or a place that the person asked
+  for.
 - The title has a word that the person asked to leave out (see "Words to
   leave out" below).
 - The wanted job is not in the title or description.
@@ -518,9 +524,10 @@ Compare them from day to day: a big change shows where to look.
   wanted job is not in the title or description. `level`, `salary` and
   `job type`: those rules. `not remote`: a remote result that does not say
   remote. `office days`: a remote result that needs days in an office.
-  `asks for money`: an ad that asks the job seeker to pay, or pays
-  commission only. `internal only`: an ad that only the employer's own
-  staff can apply for. `left out`: an ad with a word in its title that the
+  `asks for money`: an ad that asks the job seeker to pay, pays
+  commission only, or is a money mule scam. `internal only`: an ad that
+  only the employer's own staff can apply for. `abroad`: a job outside
+  the UK. `left out`: an ad with a word in its title that the
   person asked to leave out.
 - `emails sent`: the job emails, the ads in them, and their lowest, middle
   and highest score. A dry run says `to send (dry run)`.
