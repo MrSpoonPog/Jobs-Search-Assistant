@@ -1562,6 +1562,34 @@ def same_role_key(job):
     return re.sub(r"[^a-z0-9]", "", _role_title(job["title"]) + company)
 
 
+def order_free_key(job):
+    """(The title words in any order, the company's words), or None. For one run
+    only: history keeps same_role_key, so the jobs saved before still match."""
+    if job["company"] in HIDE:
+        return None
+    company = tuple(re.findall(r"[a-z0-9]+", CO_NOISE.sub(" ", norm(job["company"]).replace("&", " and "))))
+    return " ".join(sorted(re.findall(r"[a-z0-9+#]+", _role_title(job["title"])))), company
+
+
+# Words that a board can add to a company name without making it another company.
+CO_SUFFIX = {"services", "service", "practice", "engineers", "engineering", "consulting", "consultants", "solutions",
+             "associates", "partners", "partnership", "international", "holdings", "company", "co", "nhs", "trust",
+             "foundation", "and"}
+
+
+def same_job(a, b):
+    """One job from two boards: "Staff Nurse - Community" and "Community Staff
+    Nurse" from one company, or one title from "Headington Dental" and
+    "Headington Dental Practice". The shorter company name needs 2 words or
+    more, and the longer one may add only words such as "Services" or "NHS
+    Trust": "Kings College" and "Kings College Hospital" stay apart. "Senior
+    Staff Nurse" and "Staff Nurse" have other words, so they stay apart too."""
+    (title_a, co_a), (title_b, co_b) = a, b
+    short, long_ = sorted((co_a, co_b), key=len)
+    return title_a == title_b and (short == long_ or len(short) >= 2 and long_[:len(short)] == short
+                                   and set(long_[len(short):]) <= CO_SUFFIX)
+
+
 def old_role_key(job):
     """The key that history saved before 23 Dec 2026. Checked too, so that a job
     sent before is not sent again. Delete it after 23 Mar 2027 (90 days)."""
@@ -1592,7 +1620,7 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
         return when is None or when >= cutoff
 
     COUNTS["ads found"] += len(found)
-    ranked, seen = [], set()
+    ranked, seen, seen_free = [], set(), {}
     for job in found:
         if not job.get("url"):
             continue
@@ -1600,7 +1628,9 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
         dup = same_role_key(job)
         place = f"p:{dup}@{town(job)}"
         old = old_role_key(job)
+        free = order_free_key(job)
         if (key in already or place in already or recent(dup) or dup in seen
+                or (free and any(same_job(free, f) for f in seen_free.get(free[0], ())))
                 or recent(old) or f"p:{old}@{town(job)}" in already):
             continue
         COUNTS["ads new"] += 1
@@ -1609,6 +1639,8 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
             COUNTS[f"not a fit: {why}" if pts is None else "ads low score"] += 1
             continue
         seen.add(dup)
+        if free:
+            seen_free.setdefault(free[0], []).append(free)
         ranked.append({**job, "score": pts, "why": why, "key": key, "dup": dup, "place": place})
     # Best score first. With the same score, an ad in the person's own place
     # goes first (it is nearer than one found by distance), then the newest.

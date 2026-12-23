@@ -284,7 +284,12 @@ It shows each address that it changed. If it shows no rows, check the address.
   ("Ltd", "plc"), "the", "UK" and "Group" in the company name. In the title,
   I ignore a work-mode or pay part ("(Remote)", "- £28k"), "URGENT",
   "Immediate start" and a reference code, and "&" is "and". A town or other brackets stay, so
-  "Admin Assistant (Maternity Cover)" is another job.
+  "Admin Assistant (Maternity Cover)" is another job. In one email, the
+  title words can also be in another order ("Staff Nurse - Community" and
+  "Community Staff Nurse"), and the company name can have more words such
+  as "Practice", "Services" or "NHS Trust" ("Headington Dental" and
+  "Headington Dental Practice"). The shorter name needs 2 words or more, so
+  "Kings College" and "Kings College Hospital" stay apart.
 - **Changing settings:** they send the form again with the same email
   address. The new settings apply only after they open the new confirmation
   link and press **Confirm**, so nobody can change someone else's settings.
