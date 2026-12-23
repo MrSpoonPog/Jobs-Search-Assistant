@@ -134,10 +134,13 @@ OUTCODE = re.compile(r"[A-Z]{1,2}\d[A-Z\d]?")
 # Ads that only the employer's own staff can apply for ("Corporate Safeguarding
 # Administrator **Internal Applicants Only**"). In the text, only a clear
 # "only": "internal applicants should talk to their manager" is not one.
-INTERNAL_TITLE = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?|applications?|staff|only|vacancy)"
+# "Internal applications" and "internal staff" need "only": "Internal
+# Applications Developer" and "Internal Staff Bank Coordinator" are real jobs.
+INTERNAL_TITLE = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?|vacancy|only)"
+                            r"|internal (?:applications?|staff) only"
                             r"|(?:existing|current) (?:staff|employees) only)(?!\w)")
-INTERNAL_TEXT = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?) only|only open to (?:internal|existing|current)"
-                           r" (?:applicants?|candidates?|staff|employees))(?!\w)")
+INTERNAL_TEXT = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?) only"
+                           r"|(?<!not )only open to (?:internal|existing|current) (?:applicants?|candidates?|staff|employees))(?!\w)")
 
 
 # ----------------------------------------------------------------------------
@@ -634,8 +637,6 @@ class Searcher:
             if posted is None or (NOW - posted).days > self.max_days:
                 continue
             title = v.findtext("title") or ""
-            if internal_only(title, v.findtext("description")):
-                continue
             if kind == "apprenticeship" and not re.search(r"apprentice", title, re.I):
                 title += " (apprenticeship)"     # so the level rules see it
             places = [x.text for x in v.iter("location") if x.text]
@@ -693,8 +694,6 @@ class Searcher:
         posted = parse_date(x.get("datePosted"))
         ends = closing(x.get("validThrough"))
         if posted is None or (NOW - posted).days > self.max_days or closed(ends):
-            return None
-        if internal_only(x.get("title"), clean(x.get("description"))):
             return None
         spot = x.get("jobLocation")
         spot = (spot[0] if spot else {}) if isinstance(spot, list) else spot or {}
@@ -1182,6 +1181,9 @@ def score(job, prefs):
     why, pts = [], 0
     if harmful(title, desc):
         return None, "asks for money"
+    # Any board: Adzuna also gets ads from NHS Jobs and other public boards.
+    if internal_only(title, desc):
+        return None, "internal only"
     # The title only: an ad text says "no sales experience needed" or "no
     # agencies, please" in an ad that the person wants.
     if any(re.search(left_out_rx(t), title) for t in prefs["exclude"]):

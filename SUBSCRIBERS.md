@@ -396,8 +396,12 @@ These remove a job:
   passed.
 - An unpaid NHS post (a voluntary or honorary contract).
 - An ad that only the employer's own staff can apply for: "Internal
-  Applicants Only" in the title, or "internal applicants only" or "only open
-  to existing staff" in the text (NHS Jobs and Teaching Vacancies).
+  Applicants Only", "Internal Only" or "Internal Vacancy" in the title, or
+  "internal applicants only" or "only open to existing staff" in the text.
+  This is for all boards, because Adzuna also gets ads from NHS Jobs and
+  other public boards. "Internal applications" and "internal staff" in a
+  title need "only", because "Internal Applications Developer" and
+  "Internal Staff Bank Coordinator" are real jobs.
 - An NHS Jobs ad from further away than the travel distance. NHS Jobs gives
   some ads from further away (Harrogate, 13 miles from Leeds, for 10 miles),
   so postcodes.io checks each ad's postcode. An ad with no postcode that
@@ -493,7 +497,8 @@ Compare them from day to day: a big change shows where to look.
   `job type`: those rules. `not remote`: a remote result that does not say
   remote. `office days`: a remote result that needs days in an office.
   `asks for money`: an ad that asks the job seeker to pay, or pays
-  commission only. `left out`: an ad with a word in its title that the
+  commission only. `internal only`: an ad that only the employer's own
+  staff can apply for. `left out`: an ad with a word in its title that the
   person asked to leave out.
 - `emails sent`: the job emails, the ads in them, and their lowest, middle
   and highest score. A dry run says `to send (dry run)`.
