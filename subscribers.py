@@ -826,10 +826,12 @@ def pay_range(text):
     return low, top
 
 
-# Job families. A title that has only part of the wanted job ("Kitchen
-# Assistant" for "healthcare assistant", when the hospital ad text says
-# "healthcare") is a different job when the title names a family here, the
-# wanted job names a family here, and they share none. Each family lists
+# Job families. A title is a different job when the title names a family
+# here, the wanted job names a family here, and they share none: "Kitchen
+# Assistant" for "healthcare assistant" (when the hospital ad text says
+# "healthcare"), and also when the title has all the wanted words: "Auto
+# Electrician" for "electrician", "Window Cleaner" for "cleaner" and
+# "Registered Veterinary Nurse" for "registered nurse". Each family lists
 # whole job phrases, not single general words, and a word that is in no
 # family never stops a match: "Store Assistant" and "Customer Assistant"
 # are retail, so they stay for "retail assistant".
@@ -840,10 +842,13 @@ JOB_FAMILIES = {
     "nursing": r"(?:staff|registered|adult|general|ward|mental health|community|practice|theatre|scrub|district"
                r"|paediatric|neonatal|school) nurses?|rgn|rmn|nurse practitioners?",
     "dental": r"dental|dentists?",
+    "veterinary": r"veterinary|vets? (?:nurse|receptionist|assistant|surgeon|practice|care assistant)s?|rvn",
     "kitchen": r"kitchen|catering|chefs?(?! de rang)|cooks?|commis|sous chefs?|chef de partie",
     "front of house": r"waiters?|waitress(?:es)?|waiting staff|chef de rang|bar (?:staff|person|tender)s?|bartenders?"
                       r"|front of house|baristas?",
-    "cleaning": r"cleaners?|cleaning|housekeep\w*|domestic (?:assistant|operative)s?|janitors?",
+    "cleaning": r"(?<!window )(?<!dry )(?:cleaners?|cleaning)|housekeep\w*|domestic (?:assistant|operative)s?|janitors?",
+    "laundry": r"laundry|launderette|dry clean\w*",
+    "outdoor cleaning": r"window clean\w*|gutter clean\w*|(?:jet|pressure) wash\w*",
     "retail": r"retail|sales assistants?|shop|stores? (?:assistant|colleague|associate|staff|manager|supervisor)s?"
               r"|customer assistants?|cashiers?|checkout|shop floor|sales floor|merchandis\w*",
     "customer service": r"customer (?:service|services|support|advisor|adviser|experience)|call cent(?:re|er)"
@@ -867,14 +872,14 @@ JOB_FAMILIES = {
     "humanities": r"history|geography",
     "music": r"music",
     "languages": r"french|spanish|german|mfl|modern (?:foreign )?languages",
-    "electrical": r"electric(?:al|ian|ians)|sparky",
+    "electrical": r"(?<!auto )(?<!vehicle )electric(?:al|ian|ians)|sparky",
     "plumbing": r"plumb(?:er|ers|ing)|heating|gas (?:engineer|safe)",
     "joinery": r"joiner(?:s|y)?|carpent(?:er|ers|ry)",
     "building": r"brick(?:layer|layers|laying|work)|plaster(?:er|ers|ing)|painters?|decorat(?:or|ors|ing)|roof(?:er|ers|ing)",
     "engineering": r"(?:mechanical|civil|structural|design|chemical|process|manufacturing|production|quality|project"
                    r"|aerospace|automotive) engineers?",
     "mechanic": r"mechanics?|(?:vehicle|motor|car|hgv|plant|bus|fleet|mobile) (?:mechanic|technician|fitter)s?"
-                r"|mot (?:tester|technician)s?|tyre fitters?",
+                r"|mot (?:tester|technician)s?|tyre fitters?|(?:auto|vehicle) electricians?",
     # Driving jobs only: an "HGV Technician" mends lorries.
     "hgv": r"(?:hgv|lgv)(?! (?:technician|mechanic|fitter|driving instructor|instructor|trainer)s?(?!\w))"
            r"|class (?:1|2|one|two)|c ?\+ ?e|cat(?:egory)? c|tipper|artic",
@@ -1396,10 +1401,10 @@ def score(job, prefs):
         in_title = sum(1 for w in words if _hit(w, title))
         share = in_title / len(words)
         in_ad = all(_hit(w, f"{title} {desc}") for w in words)
+        if other_job(phrase, title):     # "Kitchen Assistant" for "healthcare assistant",
+            continue                     # "Auto Electrician" for "electrician"
         if share == 1:
             best = max(best, 45)
-        elif other_job(phrase, title):   # "Kitchen Assistant" is not a "healthcare assistant" job
-            continue
         elif share >= 0.5 and in_ad:     # "Data Engineer" is not a "data analyst" job
             best = max(best, 28)
         elif all(_hit(w, desc) for w in words):

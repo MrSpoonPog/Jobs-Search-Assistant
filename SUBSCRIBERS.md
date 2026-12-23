@@ -351,15 +351,17 @@ find "JavaScript" and "IT" does not find "Italian". Longer words can match
 the start of a word, so "admin" finds "Administrator". A wanted
 "internship" or "apprenticeship" also finds "Intern" or "Apprentice".
 
-A title with only part of the wanted job can be a different job: "Kitchen
-Assistant" for "healthcare assistant", when the hospital ad text says
-"healthcare". So `JOB_FAMILIES` in `subscribers.py` lists about 40 kinds of
-job, such as care, childcare, kitchen, retail, IT and office work, each as
-whole job phrases. When the title and the wanted job each name a kind of
-job, and they share none, the ad is left out (`no match` in the log). A
-word that is in no family never stops a match, so "Store Assistant" still
-finds "retail assistant". A title with all the wanted words is never
-checked. To add a kind of job, add a line to `JOB_FAMILIES`.
+A title that shares words with the wanted job can be a different job:
+"Kitchen Assistant" for "healthcare assistant" (when the hospital ad text
+says "healthcare"), or "Auto Electrician" for "electrician", "Window
+Cleaner" for "cleaner" and "Registered Veterinary Nurse" for "registered
+nurse". So `JOB_FAMILIES` in `subscribers.py` lists about 45 kinds of job,
+such as care, childcare, kitchen, retail, IT and office work, each as whole
+job phrases. When the title and the wanted job each name a kind of job,
+and they share none, the ad is left out (`no match` in the log). A word
+that is in no family never stops a match, so "Store Assistant" still finds
+"retail assistant", and a bare "nurse" still finds "Veterinary Nurse". To
+add a kind of job, add a line to `JOB_FAMILIES`.
 
 Words such as "jobs", "roles" and "vacancies" are taken out of the wanted
 job, so "marketing jobs" and "jobs in marketing" both search for "marketing".
