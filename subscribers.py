@@ -129,6 +129,22 @@ NHS_TYPES = {"permanent": "permanent", "fixed-term": "contract", "bank": "temp",
 SCHOOL_TYPES = {"FULL_TIME": "full_time", "PART_TIME": "part_time", "TEMPORARY": "temp"}
 # "Leeds" is a city and a village in Kent: take the biggest place of that name.
 PLACE_RANK = {"City": 0, "Town": 1, "Other Settlement": 2, "Suburban Area": 3, "Village": 4, "Hamlet": 5}
+# Short names that people use for a city or a big town. postcodes.io knows only
+# the full name, so "Newcastle" found a part of Fife, "Stoke" a part of Coventry
+# and "Hull" nothing. A person who means another place types its full name.
+SHORT_PLACE = {"newcastle": "newcastle upon tyne", "hull": "kingston upon hull", "stoke": "stoke on trent",
+               "southend": "southend on sea", "stockton": "stockton on tees", "burton": "burton upon trent",
+               "weston": "weston super mare", "henley": "henley on thames", "berwick": "berwick upon tweed",
+               "ashton": "ashton under lyne", "hemel": "hemel hempstead", "leamington": "leamington spa",
+               "kingston": "kingston upon thames"}
+
+
+def place_name(text):
+    """A place name to compare: "King's Lynn" is "kings lynn", "Stoke-on-Trent"
+    is "stoke on trent" and "Royal Tunbridge Wells" is "tunbridge wells"."""
+    name = re.sub(r"['\u2019]", "", norm(text or "").replace("&", " and "))
+    return re.sub(r"^royal ", "", " ".join(re.findall(r"[a-z0-9]+", name)))
+
 POSTCODE = re.compile(r"[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}")
 OUTCODE = re.compile(r"[A-Z]{1,2}\d[A-Z\d]?")
 # Ads that only the employer's own staff can apply for ("Corporate Safeguarding
@@ -571,12 +587,15 @@ class Searcher:
             country = country[0] if isinstance(country, list) and len(country) == 1 else country
             return {"lat": r["latitude"], "lon": r["longitude"], "country": country if isinstance(country, str) else "",
                     "code": r.get("postcode") or r.get("outcode") or code}
-        name = norm(first.replace("&", " and "))
+        name = place_name(first)
+        name = SHORT_PLACE.get(name, name)
         if not name:
             return None
+        # A Welsh place has its Welsh name first ("Abertawe") and its English
+        # name second ("Swansea"), so both count.
         r = self._postcodes_io(f"/places?limit=20&q={quote(name)}")
-        same = [x for x in (r if isinstance(r, list) else [])
-                if norm(x.get("name_1") or "") == name and x.get("latitude") is not None]
+        same = [x for x in (r if isinstance(r, list) else []) if x.get("latitude") is not None
+                and name in (place_name(x.get("name_1")), place_name(x.get("name_2")))]
         if not same:
             return None
         best = min(same, key=lambda x: PLACE_RANK.get(x.get("local_type"), 9))
@@ -993,11 +1012,35 @@ def town_name(text):
     return text.title() if text.islower() else text
 
 
+# Job words that ads write as 1 word, 2 words or with "-": "Healthcare
+# Assistant" and "Health Care Assistant", "Coordinator" and "Co-ordinator".
+_JOIN = [("health", "care"), ("home", "care"), ("day", "care"), ("child", "care"), ("child", "minder"),
+         ("book", "keep"), ("house", "keep"), ("green", "keep"), ("grounds", "keep"), ("fork", "lift"),
+         ("care", "tak"), ("care", "giv"), ("copy", "writ"), ("proof", "read"), ("hair", "dress"),
+         ("tele", "sales"), ("tele", "market"), ("pay", "roll"), ("sales", "person"), ("store", "person"),
+         ("bar", "tend"), ("ground", "work"), ("brick", "lay"), ("key", "work"), ("lunch", "time"),
+         ("mid", "day"), ("dev", "ops"), ("front", "end"), ("back", "end"), ("full", "stack"), ("e", "commerce"),
+         ("e", "learning"), ("fire", "fight"), ("life", "guard"), ("handy", "m[ae]n"), ("post", "m[ae]n"),
+         ("co", "ordinat"), ("re", "ablement"), ("multi", "drop")]
+JOIN_RX = re.compile(r"(?<!\w)(?:" + "|".join(rf"{a}[\s-]+{b}" for a, b in _JOIN) + ")")
+
+
+def joined(text):
+    """The text with those job words as 1 word: "health care" is "healthcare"."""
+    return JOIN_RX.sub(lambda m: re.sub(r"[\s-]+", "", m.group()), text)
+
+
 def title_share(phrase, title):
     """How much of the phrase is in the title: "teaching assistant" in "SEN
-    Teaching Assistant" is 1.0, in "Teacher" 0.0."""
-    words = _words(phrase)
-    return sum(1 for w in words if _hit(w, norm(title))) / len(words) if words else 0
+    Teaching Assistant" is 1.0, in "Teacher" 0.0. The words as typed and as
+    joined() both count, so "healthcare assistant" in "Health Care Assistant"
+    is 1.0 too."""
+    title = norm(title)
+    best = 0
+    for words, text in ((_words(phrase), title), (_words(joined(norm(phrase))), joined(title))):
+        if words:
+            best = max(best, sum(1 for w in words if _hit(w, text)) / len(words))
+    return best
 
 
 def miles(a, b):
@@ -1394,19 +1437,21 @@ def score(job, prefs):
 
     # 1. Title fit - the big one.
     best = 0
+    jtitle = joined(title)
     for phrase in prefs["wants"]:
         words = _words(phrase)
-        if not words:
-            continue
-        in_title = sum(1 for w in words if _hit(w, title))
-        share = in_title / len(words)
-        in_ad = all(_hit(w, f"{title} {desc}") for w in words)
-        if other_job(phrase, title):     # "Kitchen Assistant" for "healthcare assistant",
-            continue                     # "Auto Electrician" for "electrician"
-        if share == 1:
+        if not words or other_job(phrase, title):   # "Kitchen Assistant" for "healthcare assistant",
+            continue                                # "Auto Electrician" for "electrician"
+        share = sum(1 for w in words if _hit(w, title)) / len(words)
+        # With joined() in the wanted job and the title, "healthcare assistant"
+        # is all in "Health Care Assistant", and "coordinator" in "Co-ordinator".
+        # Only for a full match: as 2 words, "assistant" alone is half of
+        # "health care assistant", so any "Assistant" would be a close match.
+        jwords = _words(joined(norm(phrase)))
+        if share == 1 or (jwords and all(_hit(w, jtitle) for w in jwords)):
             best = max(best, 45)
-        elif share >= 0.5 and in_ad:     # "Data Engineer" is not a "data analyst" job
-            best = max(best, 28)
+        elif share >= 0.5 and all(_hit(w, f"{title} {desc}") for w in words):   # "Data Engineer" is
+            best = max(best, 28)                                                 # not a "data analyst" job
         elif all(_hit(w, desc) for w in words):
             best = max(best, 12)
     if not best:

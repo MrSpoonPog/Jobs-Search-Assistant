@@ -329,7 +329,15 @@ postcodes.io (free, no key) finds where the person's place is on a map.
 NHS Jobs, Teaching Vacancies and Find an apprenticeship get only places that
 postcodes.io finds: a town or city name, a postcode or the first half of a
 postcode. A place with more than one meaning, such as "North London", or a
-place in Northern Ireland, gets only Reed and Adzuna. (NHS Jobs reads a place
+place in Northern Ireland, gets only Reed and Adzuna. "King's Lynn" and
+"Kings Lynn", "Stoke-on-Trent" and "Stoke on Trent", and "Tunbridge Wells"
+and "Royal Tunbridge Wells" are the same place, and a Welsh place can have
+its English or Welsh name ("Swansea" or "Abertawe"). Some short names mean
+the city or big town, because postcodes.io knows only the full name:
+"Newcastle" is Newcastle upon Tyne (it found a part of Fife before), "Hull"
+is Kingston upon Hull and "Stoke" is Stoke-on-Trent. The list is
+`SHORT_PLACE` in `subscribers.py`. A person who means another place types
+its full name, such as "Newcastle-under-Lyme". (NHS Jobs reads a place
 that it does not know as a place in England: "Belfast" gave jobs in Plymouth.)
 
 If they type "Remote" or "work from home" in Where, only remote job ads are
@@ -355,6 +363,11 @@ Words of 4 letters or fewer must match a whole word, so "java" does not
 find "JavaScript" and "IT" does not find "Italian". Longer words can match
 the start of a word, so "admin" finds "Administrator". A wanted
 "internship" or "apprenticeship" also finds "Intern" or "Apprentice".
+Job words that ads write as 1 word, 2 words or with "-" match in all
+forms: "healthcare assistant" finds "Health Care Assistant", and
+"coordinator" finds "Co-ordinator". The list is `_JOIN` in
+`subscribers.py`. The words as typed count too, so "care assistant" still
+finds "Home Care Assistant".
 
 A title that shares words with the wanted job can be a different job:
 "Kitchen Assistant" for "healthcare assistant" (when the hospital ad text
