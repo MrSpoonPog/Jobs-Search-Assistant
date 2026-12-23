@@ -20,7 +20,7 @@ Your personal internbot (`fetch.py`) does not change. This runs next to it.
         │
  GitHub Actions, every morning: subscribers.py
         │  reads active subscribers (secret key)
-        │  searches Reed + Adzuna for each person
+        │  searches Reed, Adzuna, NHS Jobs and GOV.UK job services for each person
         ▼
  one email per person (Resend), with an unsubscribe link
 ```
@@ -157,8 +157,8 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `coffee_url`, `monthly_url` | Support buttons in the emails. Empty hides them |
 | `max_jobs_per_email` | Most jobs in one email (12) |
 | `min_score` | Lowest score that gets sent (35 of 100) |
-| `max_days_old` | Ignore adverts older than this, on both boards (14). Reed adverts with no date are ignored too |
-| `max_calls_per_source` | Most Reed and most Adzuna calls in one run (100 each) |
+| `max_days_old` | Ignore adverts older than this, on all boards (14). Adverts with no date are ignored too |
+| `max_calls_per_source` | Most calls to each service in one run (100 each): Reed, Adzuna, NHS Jobs, Teaching Vacancies pages and Find an apprenticeship. postcodes.io gets 5 times this (500) |
 | `max_emails_per_run` | Most job emails in one run (50), so 50 of Resend's 100 a day stay for confirmation emails |
 
 You must change 3 values in `config.json`: `email_from` (the same sender as
@@ -191,6 +191,18 @@ ones internbot already uses:
 | `RESEND_API_KEY` | your Resend key |
 
 `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY` are already there.
+
+NHS Jobs, Teaching Vacancies and postcodes.io need no key.
+
+**Optional: apprenticeships.** Find an apprenticeship (GOV.UK) needs a free
+key. Without it, the run does not search for apprenticeships. To get one:
+
+1. Go to developer.apprenticeships.education.gov.uk and find "If you're
+   working on your own".
+2. Create an account and get a key for the **Display Advert API**.
+3. Add it as the secret `APPRENTICESHIP_API_KEY`.
+
+You can add it at any time. The next run uses it.
 
 ### 6. Merge, then turn on the website
 
@@ -266,7 +278,7 @@ It shows each address that it changed. If it shows no rows, check the address.
 - **No new jobs, no email.** A job ad is not sent to the same person again
   for 90 days: not the same link, and not the same title and company in the
   same town (a re-post). The same title and company in any town is held back
-  for 3 weeks (`max_days_old` plus 7 days), because Reed and Adzuna often list
+  for 3 weeks (`max_days_old` plus 7 days), because the job boards often list
   one ad with different place names, some days apart. After that, the same job in another town counts as
   a new opening. To find the same title and company, I ignore a legal ending
   ("Ltd", "plc"), "the", "UK" and "Group" in the company name. In the title,
@@ -298,9 +310,26 @@ It shows each address that it changed. If it shows no rows, check the address.
 
 ### How jobs are picked
 
-Each person's job titles (up to 3) are searched on Reed and Adzuna near their
-location. If they type "Remote" or "work from home" in Where, only remote job
-ads are searched; "UK" or "anywhere" means all of the UK. People who search for the same thing in the same place, with the same
+Each person's job titles (up to 3) are searched near their location, within
+their travel distance, on these job boards:
+
+| Board | Key | How it searches |
+|---|---|---|
+| Reed and Adzuna | Yes | Job words and place |
+| NHS Jobs | No | Job words in the job title, and place. NHS jobs in England, Scotland and Wales |
+| Teaching Vacancies (GOV.UK) | No | It has no search. The run reads its list of school jobs from the last `max_days_old` days once (about 40 pages), and keeps the ads that have half or more of the job words in the title, within the travel distance |
+| Find an apprenticeship (GOV.UK) | Yes, free | It has no job-word search. The run gets up to 300 new apprenticeships near each place once, and keeps the ads that have half or more of the job words in the title |
+
+postcodes.io (free, no key) finds where the person's place is on a map.
+NHS Jobs, Teaching Vacancies and Find an apprenticeship get only places that
+postcodes.io finds: a town or city name, a postcode or the first half of a
+postcode. A place with more than one meaning, such as "North London", or a
+place in Northern Ireland, gets only Reed and Adzuna. (NHS Jobs reads a place
+that it does not know as a place in England: "Belfast" gave jobs in Plymouth.)
+
+If they type "Remote" or "work from home" in Where, only remote job ads are
+searched, on Reed and Adzuna only; "UK" or "anywhere" means all of the UK.
+People who search for the same thing in the same place, with the same
 distance, share one search. Each job then gets a score out of 100:
 
 | Points | For |
@@ -359,7 +388,16 @@ These remove a job:
   our Leeds office", "office based"), for someone who asked for remote
   only, or when the office is not in their place. "Fully remote" or
   "remote-first" in the ad keeps it.
-- An advert older than `max_days_old`.
+- An advert older than `max_days_old`, or with a closing date that has
+  passed.
+- An unpaid NHS post (a voluntary or honorary contract).
+- An ad that only the employer's own staff can apply for: "Internal
+  Applicants Only" in the title, or "internal applicants only" or "only open
+  to existing staff" in the text (NHS Jobs and Teaching Vacancies).
+- An NHS Jobs ad from further away than the travel distance. NHS Jobs gives
+  some ads from further away (Harrogate, 13 miles from Leeds, for 10 miles),
+  so postcodes.io checks each ad's postcode. An ad with no postcode that
+  postcodes.io knows stays.
 
 For the level rules:
 
@@ -375,6 +413,9 @@ For the level rules:
   Manager Intern". "Manager - Apprenticeship Programme", "Lead
   Apprenticeship Coach", "Apprenticeship Manager" and "Placement Lead" run a
   scheme, so they stay senior.
+- An NHS Jobs or Find an apprenticeship ad for an apprenticeship whose
+  title does not say so gets "(apprenticeship)" after its title. So the
+  level rules see it, and the person sees it too.
 
 Salaries:
 
@@ -385,6 +426,12 @@ Salaries:
   from 61 to 4,999 does not remove an ad, and it does not show in the email.
 - Adzuna guesses a salary for some ads that give none. I ignore a guessed
   salary: it does not show in the email, and it does not remove an ad.
+- NHS Jobs and Teaching Vacancies give the pay as text. I use a figure only
+  when it is clearly a year or an hour. I do not use a day, week, month or
+  session rate, a full-time figure for a part-time job ("pro rata", "FTE"),
+  or a figure with no unit that is less than £5,000.
+- Find an apprenticeship: I use only a set yearly wage. "Apprenticeship
+  minimum wage" and "competitive salary" have no figure.
 
 ### The quality: lines in the log
 
@@ -435,9 +482,29 @@ emails and the rest of the run are not affected.
   Adzuna calls a month, plus the first checks at weekends. Check the limits on your Adzuna and Reed
   developer pages. If you have many subscribers, set a lower
   `max_calls_per_source`, or ask Adzuna for a higher limit.
-- **Adzuna credit.** Adzuna's terms ask for a credit on each Adzuna job ad.
-  Each Adzuna job ad in a job email shows "Jobs by Adzuna", with a link to
-  Adzuna. Do not remove it.
+- **The other boards' limits.** Each run uses about 40 calls to read the
+  Teaching Vacancies list (about 20 MB) and about 1 to 2 minutes, but only
+  when someone is checked. NHS Jobs gets 1 call for each search and Find an
+  apprenticeship 1 to 3 calls for each place. postcodes.io gets 1 call for
+  each place and 1 call for each 100 new job postcodes. None of them states
+  a limit. `max_calls_per_source` caps each of them (postcodes.io: 5 times
+  it). If postcodes.io stops, the people checked after that get only Reed
+  and Adzuna job ads.
+- **If Reed and Adzuna stop.** When both have used `max_calls_per_source`,
+  the run stops, as before, so the people not checked go first on the next
+  run. It does not go on with only NHS and school jobs. With no Reed or
+  Adzuna key, NHS Jobs takes their place.
+- **Credits.** Adzuna's terms ask for a credit on each Adzuna job ad. Each
+  Adzuna job ad in a job email shows "Jobs by Adzuna", with a link to
+  Adzuna. Do not remove it. NHS Jobs, Teaching Vacancies and Find an
+  apprenticeship ads show the board's name in the same place.
+- **Open Government Licence.** Teaching Vacancies lets anyone reuse its job
+  ads under the Open Government Licence v3.0. The licence asks for a credit,
+  so an email with a Teaching Vacancies or Find an apprenticeship ad has the
+  line "Some job ads in this email contain public sector information
+  licensed under the Open Government Licence v3.0." Its terms also say that
+  you must never charge a fee or commission for contacting, interviewing or
+  hiring the people who apply. Low Noise does not. Do not remove the line.
 - **Resend free plan:** 100 emails a day, for job emails and confirmation
   emails together. A run sends at most `max_emails_per_run` (50) job emails,
   so 50 stay for confirmation emails (`confirm_emails_per_day` in the
@@ -449,7 +516,7 @@ emails and the rest of the run are not affected.
 - **Failures are tried again.** If a send fails, or no job board answers,
   that person is not marked as checked, so the next run tries them again.
   If one board does not answer, or refuses (for example at its limit), the
-  run does not ask it again and uses the other board for everyone else.
+  run does not ask it again and uses the other boards for everyone else.
 - **GitHub stops idle schedules.** In a public repo, GitHub turns off
   scheduled workflows after 60 days with no activity in the repo. This
   workflow does not commit, and internbot commits only when it finds a new
@@ -521,7 +588,7 @@ close the window, the keys are gone. Do not save them in a file.
 
 The preview needs no keys. A dry run needs `SUPABASE_URL`,
 `SUPABASE_SERVICE_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY`,
-set in your terminal. On your computer, it also shows the top 5 job titles
+set in your terminal, and `APPRENTICESHIP_API_KEY` if you use it. On your computer, it also shows the top 5 job titles
 for each person.
 
 A real run also needs `RESEND_API_KEY`. If you did not keep it, make a new

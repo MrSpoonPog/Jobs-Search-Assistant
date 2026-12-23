@@ -8,7 +8,9 @@ bot and stays as it is. This script reuses its helpers but has its own simple
 scoring, because subscribers want all kinds of jobs, not CS internships.
 
 Data lives in Supabase (never in this public repo). Jobs come from the Reed and
-Adzuna APIs. Emails go out through Resend, or SMTP as a fallback.
+Adzuna APIs, NHS Jobs, Teaching Vacancies and (with a key) Find an
+apprenticeship. postcodes.io finds where each person's place is. Emails go out
+through Resend, or SMTP as a fallback.
 
 Usage:
     python subscribers.py                  # normal daily run
@@ -20,6 +22,7 @@ Environment:
     SUPABASE_URL, SUPABASE_SERVICE_KEY     required (service_role / secret key)
     RESEND_API_KEY                         recommended (else SMTP_* is used)
     ADZUNA_APP_ID, ADZUNA_APP_KEY, REED_API_KEY
+    APPRENTICESHIP_API_KEY                 optional: Find an apprenticeship
 
 See SUBSCRIBERS.md for setup.
 """
@@ -27,11 +30,13 @@ See SUBSCRIBERS.md for setup.
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import smtplib
 import sys
 import time
+import xml.etree.ElementTree as ET
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
@@ -98,6 +103,34 @@ SEND_DAYS = {"daily": {0, 1, 2, 3, 4}, "twice_weekly": {0, 3}, "weekly": {0}}
 CATCH_UP = {"daily": timedelta(days=3), "twice_weekly": timedelta(days=4), "weekly": timedelta(days=7)}
 # Job types come in 2 separate groups. Adzuna can tag a job with one from each.
 TYPE_GROUPS = ({"full_time", "part_time"}, {"permanent", "contract", "temp"})
+
+# Public job services. NHS Jobs needs no key and searches by job words and
+# place. Teaching Vacancies needs no key and has no search: it gives its whole
+# list, newest first, so it is read once a run. Find an apprenticeship needs a
+# free key and searches by map point, with no job words. postcodes.io finds
+# the map point of a person's place.
+NHS_URL = "https://www.jobs.nhs.uk/api/v1/search_xml"
+SCHOOLS_URL = "https://teaching-vacancies.service.gov.uk/api/v1/jobs.json"
+APPRENTICE_URL = "https://api.apprenticeships.education.gov.uk/vacancies/vacancy"
+POSTCODES_URL = "https://api.postcodes.io"
+# NHS Jobs reads a place it does not know as a place in England ("Belfast"
+# gave jobs in Plymouth), so it gets only places that postcodes.io found.
+# NHS Jobs has no Northern Ireland jobs.
+NHS_COUNTRY = {"England": "GB-ENG", "Scotland": "GB-SCT", "Wales": "GB-WLS"}
+NHS_UNPAID = {"voluntary", "honorary"}          # contract types with no pay
+NHS_TYPES = {"permanent": "permanent", "fixed-term": "contract", "bank": "temp", "locum": "temp"}
+SCHOOL_TYPES = {"FULL_TIME": "full_time", "PART_TIME": "part_time", "TEMPORARY": "temp"}
+# "Leeds" is a city and a village in Kent: take the biggest place of that name.
+PLACE_RANK = {"City": 0, "Town": 1, "Other Settlement": 2, "Suburban Area": 3, "Village": 4, "Hamlet": 5}
+POSTCODE = re.compile(r"[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}")
+OUTCODE = re.compile(r"[A-Z]{1,2}\d[A-Z\d]?")
+# Ads that only the employer's own staff can apply for ("Corporate Safeguarding
+# Administrator **Internal Applicants Only**"). In the text, only a clear
+# "only": "internal applicants should talk to their manager" is not one.
+INTERNAL_TITLE = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?|applications?|staff|only|vacancy)"
+                            r"|(?:existing|current) (?:staff|employees) only)(?!\w)")
+INTERNAL_TEXT = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?) only|only open to (?:internal|existing|current)"
+                           r" (?:applicants?|candidates?|staff|employees))(?!\w)")
 
 
 # ----------------------------------------------------------------------------
@@ -342,29 +375,38 @@ def is_due(sub, prefs):
 class Searcher:
     def __init__(self, limit, max_days):
         self.cache = {}
-        self.calls = {"adzuna": 0, "reed": 0}
+        self.calls = {"adzuna": 0, "reed": 0, "nhs": 0, "schools": 0, "apprenticeships": 0, "postcodes": 0}
         self.answered = 0
         self.limit = limit
         self.max_days = max_days
         self.adzuna = (os.getenv("ADZUNA_APP_ID"), os.getenv("ADZUNA_APP_KEY"))
         self.reed = os.getenv("REED_API_KEY")
+        self.apprentice_key = os.getenv("APPRENTICESHIP_API_KEY")
+        self.places = {}             # place as typed -> map point, or None
+        self.points = {}             # postcode -> (latitude, longitude), or None
+        self.schools = None          # the Teaching Vacancies list, read once
+        self.apprentices = {}        # (area, miles) -> Find an apprenticeship ads
 
     def out_of_budget(self):
-        # Only count the boards that have a key: a board with no key never uses calls.
-        on = {"adzuna": all(self.adzuna), "reed": bool(self.reed)}
-        live = [n for src, n in self.calls.items() if on[src]]
-        return not live or all(n >= self.limit for n in live)
+        """True when the main boards (Reed and Adzuna, if they have a key) have
+        used their calls. Then the people not checked go first on the next run,
+        and do not get a check with only NHS and school jobs. With no Reed or
+        Adzuna key, NHS Jobs is the main board. Teaching Vacancies and Find an
+        apprenticeship are asked once a run or once a place, so they do not count."""
+        main = [src for src, ok in (("adzuna", all(self.adzuna)), ("reed", bool(self.reed))) if ok] or ["nhs"]
+        return all(self.calls[src] >= self.limit for src in main)
 
     def search(self, phrase, where, radius, remote=False):
-        """Job ads from both boards. Counts in self.answered how many searches
+        """Job ads from all boards. Counts in self.answered how many searches
         got an answer from at least one board, so a run where every board
         failed is not taken as "no new job ads"."""
         key = (norm(phrase), norm(where), radius, remote)
         COUNTS["shared searches"] += key in self.cache
         if key not in self.cache:
-            a = self._adzuna(phrase, where, radius, remote)
-            r = self._reed(phrase, where, radius, remote)
-            self.cache[key] = ((a or []) + (r or []), a is not None or r is not None)
+            found = [self._adzuna(phrase, where, radius, remote), self._reed(phrase, where, radius, remote),
+                     self._nhs(phrase, where, radius, remote), self._schools(phrase, where, radius, remote),
+                     self._apprentices(phrase, where, radius, remote)]
+            self.cache[key] = ([j for f in found if f for j in f], any(f is not None for f in found))
         jobs, ok = self.cache[key]
         self.answered += ok
         return jobs
@@ -445,6 +487,333 @@ class Searcher:
             job["remote"] = remote
             out.append(tidy(job))
         return out
+
+    # -- where a place is ---------------------------------------------------
+
+    def _postcodes_io(self, path, payload=None):
+        """One postcodes.io call. None if it fails or knows no such place.
+        Each search can need a call (a new place, new job postcodes), so it
+        gets 5 times the cap of a job board."""
+        if self.calls["postcodes"] >= self.limit * 5:
+            return None
+        self.calls["postcodes"] += 1
+        try:
+            if payload is None:
+                r = requests.get(POSTCODES_URL + path, headers=UA, timeout=TIMEOUT)
+            else:
+                r = requests.post(POSTCODES_URL + path, json=payload, headers=UA, timeout=TIMEOUT)
+        except requests.RequestException:
+            r = None
+        if r is None or r.status_code >= 500 or r.status_code == 429:
+            self.calls["postcodes"] = self.limit * 5  # not asked again in this run
+            print("  ! postcodes.io did not answer - not used for the rest of this run")
+            return None
+        try:
+            return r.json().get("result") if r.status_code == 200 else None
+        except ValueError:
+            return None
+
+    def _place(self, where):
+        """The person's place -> {"lat", "lon", "country", "code"}, or None.
+        "code" is a postcode or the first half of one, which NHS Jobs reads
+        with no doubt. A place that postcodes.io does not know, or that has
+        more than one meaning ("North London"), gives None."""
+        key = norm(where)
+        if key not in self.places:
+            self.places[key] = self._look_up(where)
+        return self.places[key]
+
+    def _look_up(self, where):
+        first = where.split(",")[0].strip()
+        code = re.sub(r"\s+", "", first.upper())
+        if POSTCODE.fullmatch(code) or OUTCODE.fullmatch(code):
+            full = POSTCODE.fullmatch(code)
+            r = self._postcodes_io(f"/{'postcodes' if full else 'outcodes'}/{quote(code)}")
+            if not isinstance(r, dict) or r.get("latitude") is None:
+                return None
+            country = r.get("country")
+            country = country[0] if isinstance(country, list) and len(country) == 1 else country
+            return {"lat": r["latitude"], "lon": r["longitude"], "country": country if isinstance(country, str) else "",
+                    "code": r.get("postcode") or r.get("outcode") or code}
+        name = norm(first.replace("&", " and "))
+        if not name:
+            return None
+        r = self._postcodes_io(f"/places?limit=20&q={quote(name)}")
+        same = [x for x in (r if isinstance(r, list) else [])
+                if norm(x.get("name_1") or "") == name and x.get("latitude") is not None]
+        if not same:
+            return None
+        best = min(same, key=lambda x: PLACE_RANK.get(x.get("local_type"), 9))
+        return {"lat": best["latitude"], "lon": best["longitude"], "country": best.get("country") or "",
+                "code": best.get("outcode") or ""}
+
+    def _locate(self, postcodes):
+        """Map points for job postcodes, 100 to a call, kept for the run."""
+        todo = sorted({p for p in postcodes if p and p not in self.points})
+        for i in range(0, len(todo), 100):
+            part = todo[i:i + 100]
+            r = self._postcodes_io("/postcodes", {"postcodes": part})
+            if not isinstance(r, list):
+                break
+            for x in r:
+                hit = x.get("result") if isinstance(x, dict) else None
+                if isinstance(hit, dict) and hit.get("latitude") is not None:
+                    self.points[x.get("query")] = (hit["latitude"], hit["longitude"])
+            for p in part:
+                self.points.setdefault(p, None)
+
+    # -- NHS Jobs -----------------------------------------------------------
+
+    def _nhs(self, phrase, where, radius, remote):
+        # NHS Jobs has a "remote-working" filter, but its ads give only a short
+        # text, so the remote check in score() cannot see that a job is remote.
+        if remote or self.calls["nhs"] >= self.limit:
+            return None
+        # Job titles only: the full text gives any ad with one of the words in it
+        # ("data analyst" gave 117 ads near Manchester and none was a data analyst),
+        # and an NHS ad has only a short text, so a match in it gets few points.
+        params = {"keyword": phrase, "keywordFields": "title", "limit": 100, "sort": "publicationDateDesc",
+                  "publishedFrom": (NOW - timedelta(days=self.max_days)).strftime("%Y-%m-%d")}
+        if where:
+            spot = self._place(where)
+            if not spot or spot["country"] not in NHS_COUNTRY or not spot["code"]:
+                return None
+            params.update({"location": spot["code"], "distance": radius, "countryCode": NHS_COUNTRY[spot["country"]]})
+        self.calls["nhs"] += 1
+        r = base.get(NHS_URL, params=params)
+        time.sleep(1)
+        if r is None or r.status_code in (401, 403, 429):
+            self.calls["nhs"] = self.limit
+            print(f"  ! NHS Jobs {'did not answer' if r is None else r.status_code} - not used for the rest of this run")
+        if not r or r.status_code != 200 or b"<!ENTITY" in r.content:
+            return None
+        try:
+            root = ET.fromstring(r.content)
+        except ET.ParseError:
+            return None
+        out = []
+        for v in root.iter("vacancyDetails"):
+            kind = norm(v.findtext("type") or "").strip()
+            closes = parse_date(v.findtext("closeDate"))
+            posted = parse_date((v.findtext("postDate") or "")[:19])
+            if kind in NHS_UNPAID or (closes and closes.date() < NOW.date()):
+                continue
+            if posted is None or (NOW - posted).days > self.max_days:
+                continue
+            title = v.findtext("title") or ""
+            if internal_only(title, v.findtext("description")):
+                continue
+            if kind == "apprenticeship" and not re.search(r"apprentice", title, re.I):
+                title += " (apprenticeship)"     # so the level rules see it
+            places = [x.text for x in v.iter("location") if x.text]
+            job = base.mk(title, clean(v.findtext("employer")) or "Unknown", v.findtext("url") or "",
+                          town_name(places[0].split(",")[0]) if places else "", posted, "nhs", None,
+                          v.findtext("description"))
+            job["salary_min"], job["salary_max"] = pay_range(v.findtext("salary"))
+            job["types"] = {NHS_TYPES[kind]} if kind in NHS_TYPES else set()
+            job["remote"] = False
+            # "Leeds, LS1 3EX" -> "LS1 3EX", to check the distance below.
+            job["postcodes"] = [re.sub(r"\s+", " ", x.rsplit(",", 1)[1]).strip().upper() for x in places if "," in x]
+            out.append(tidy(job))
+        if where:
+            # NHS Jobs gives some ads from further away than asked (Harrogate,
+            # 13 miles from Leeds, for 10 miles). Keep an ad if one of its
+            # places is within the distance, or if no place has a map point.
+            self._locate(p for j in out for p in j["postcodes"])
+            here = (spot["lat"], spot["lon"])
+            out = [j for j in out if not [p for p in j["postcodes"] if self.points.get(p)]
+                   or any(miles(here, self.points[p]) <= radius for p in j["postcodes"] if self.points.get(p))]
+        return out
+
+    # -- Teaching Vacancies -------------------------------------------------
+
+    def _school_list(self):
+        """Every school ad from the last max_days days. Pages come newest
+        first, so stop at the first page that goes back further than that."""
+        if self.schools is not None:
+            return self.schools or None
+        out, ok, page = [], False, 1
+        cut = NOW - timedelta(days=self.max_days)
+        while self.calls["schools"] < self.limit:
+            self.calls["schools"] += 1
+            r = base.get(SCHOOLS_URL, params={"page": page})
+            try:
+                data = r.json() if r is not None and r.status_code == 200 else None
+            except ValueError:
+                data = None
+            if not isinstance(data, dict):
+                print(f"  ! Teaching Vacancies page {page} did not load - using {len(out)} school ads")
+                break
+            ok = True
+            rows = [x for x in data.get("data") or [] if isinstance(x, dict)]
+            out += [j for j in map(self._school_ad, rows) if j]
+            dates = [d for d in (parse_date(x.get("datePosted")) for x in rows) if d]
+            if not rows or not (data.get("links") or {}).get("next") or (dates and min(dates) < cut):
+                break
+            page += 1
+            time.sleep(0.5)
+        self.schools = out if ok else []
+        return out if ok else None
+
+    def _school_ad(self, x):
+        posted = parse_date(x.get("datePosted"))
+        closes = parse_date(x.get("validThrough"))
+        if posted is None or (NOW - posted).days > self.max_days or (closes and closes < NOW):
+            return None
+        if internal_only(x.get("title"), clean(x.get("description"))):
+            return None
+        spot = x.get("jobLocation")
+        spot = (spot[0] if spot else {}) if isinstance(spot, list) else spot or {}
+        addr = (spot.get("address") or {}) if isinstance(spot, dict) else {}
+        addr = addr if isinstance(addr, dict) else {}
+        org = x.get("hiringOrganization") or {}
+        pay = (x.get("baseSalary") or {}).get("value") or {}
+        pay = pay.get("value") if isinstance(pay, dict) else pay
+        job = base.mk(x.get("title"), clean(org.get("name") if isinstance(org, dict) else "") or "Unknown",
+                      x.get("url") or "", town_name(addr.get("addressLocality") or addr.get("addressRegion")),
+                      posted, "schools", None, x.get("description"))
+        # Only the first line: the lines after it are pay scales ("MPS 1-6").
+        job["salary_min"], job["salary_max"] = pay_range(re.split(r"[\r\n]", str(pay or ""))[0])
+        kinds = x.get("employmentType") or []
+        job["types"] = {SCHOOL_TYPES[t] for t in ([kinds] if isinstance(kinds, str) else kinds) if t in SCHOOL_TYPES}
+        job["remote"] = False
+        job["postcode"] = re.sub(r"\s+", " ", str(addr.get("postalCode") or "").upper()).strip()
+        return tidy(job)
+
+    def _schools(self, phrase, where, radius, remote):
+        if remote:
+            return None
+        spot = self._place(where) if where else None
+        if where and not spot:
+            return None
+        jobs = self._school_list()
+        if jobs is None:
+            return None
+        # No search, so keep only titles with at least half the job words.
+        hits = [j for j in jobs if title_share(phrase, j["title"]) >= 0.5]
+        if spot:
+            self._locate(j["postcode"] for j in hits)
+            hits = [j for j in hits if self.points.get(j["postcode"])
+                    and miles((spot["lat"], spot["lon"]), self.points[j["postcode"]]) <= radius]
+        return hits
+
+    # -- Find an apprenticeship ---------------------------------------------
+
+    def _apprentices(self, phrase, where, radius, remote):
+        if remote or not self.apprentice_key:
+            return None
+        spot = self._place(where) if where else None
+        if where and not spot:
+            return None
+        key = (spot["code"], radius) if spot else ("", 0)
+        if key not in self.apprentices:
+            self.apprentices[key] = self._apprentice_list(spot, radius)
+        jobs = self.apprentices[key]
+        if jobs is None:
+            return None
+        # No job words in this search, so keep only titles with at least half of them.
+        return [j for j in jobs if title_share(phrase, j["title"]) >= 0.5]
+
+    def _apprentice_list(self, spot, radius):
+        """Up to 300 of the newest apprenticeships near the place."""
+        params = {"PageSize": 100, "PostedInLastNumberOfDays": self.max_days, "IncludeDetails": "true"}
+        if spot:
+            # A national advert can be anywhere in England, so leave those out.
+            params.update({"Lat": spot["lat"], "Lon": spot["lon"], "DistanceInMiles": radius,
+                           "ExcludeRecruitingNationally": "true"})
+        head = {**UA, "Ocp-Apim-Subscription-Key": self.apprentice_key, "X-Version": "2"}
+        out, ok = [], False
+        for page in (1, 2, 3):
+            if self.calls["apprenticeships"] >= self.limit:
+                break
+            self.calls["apprenticeships"] += 1
+            try:
+                r = requests.get(APPRENTICE_URL, headers=head, params={**params, "PageNumber": page}, timeout=TIMEOUT)
+            except requests.RequestException:
+                r = None
+            if r is None or r.status_code in (401, 403, 429):
+                self.calls["apprenticeships"] = self.limit
+                print(f"  ! Find an apprenticeship {'did not answer' if r is None else r.status_code}"
+                      " - not used for the rest of this run")
+                break
+            try:
+                data = r.json() if r.status_code == 200 else None
+            except ValueError:
+                data = None
+            if not isinstance(data, dict):
+                break
+            ok = True
+            out += [j for j in map(self._apprentice_ad, data.get("vacancies") or []) if j]
+            if page >= (data.get("totalPages") or 1):
+                break
+            time.sleep(1)
+        return out if ok else None
+
+    def _apprentice_ad(self, v):
+        if not isinstance(v, dict):
+            return None
+        posted = parse_date(v.get("postedDate"))
+        closes = parse_date(v.get("closingDate"))
+        if posted is None or (NOW - posted).days > self.max_days or (closes and closes.date() < NOW.date()):
+            return None
+        title = v.get("title") or ""
+        if not re.search(r"apprentice", title, re.I):
+            title += " (apprenticeship)"         # so the level rules see it
+        addr = (v.get("addresses") or [{}])[0] or {}
+        lines = [addr.get(f"addressLine{i}") for i in (1, 2, 3, 4) if addr.get(f"addressLine{i}")]
+        desc = " ".join(str(v.get(k) or "") for k in ("description", "fullDescription", "trainingDescription"))
+        job = base.mk(title, clean(v.get("employerName")) or "Unknown", v.get("vacancyUrl") or "",
+                      lines[-1] if lines else "", posted, "apprenticeships", None, desc)
+        # Only a set wage is a figure. The API gives it as a yearly wage.
+        wage = v.get("wage") or {}
+        amount = wage.get("wageAmount") if wage.get("wageType") == "Custom" else None
+        job["salary_min"] = job["salary_max"] = amount if isinstance(amount, (int, float)) and amount >= 5000 else None
+        job["types"] = set()
+        job["remote"] = False
+        return tidy(job)
+
+
+def pay_range(text):
+    """ "£28392.00 to £31157.00" -> (28392.0, 31157.0); "£12.21 an hour" ->
+    (12.21, 12.21). (None, None) when there is no figure, or for a day, week,
+    month or session rate, or a full-time figure for a part-time job ("pro
+    rata", "FTE"): those do not compare with a yearly salary."""
+    t = norm(text)
+    if re.search(r"(?<!\w)(?:day|daily|week|weekly|month|monthly|session|sessional|pro[ -]rata|fte)(?!\w)", t):
+        return None, None
+    nums = [float(x.replace(",", "")) for x in re.findall(r"£\s?(\d[\d,]*(?:\.\d+)?)", t)][:2]
+    if not nums:
+        return None, None
+    low, top = min(nums), max(nums)
+    hourly = re.search(r"(?<!\w)(?:hour|hourly|hr|ph)(?!\w)", t) is not None
+    if (hourly and top > 60) or (not hourly and top < 5000):
+        return None, None
+    return low, top
+
+
+def internal_only(title, desc):
+    """True for an ad that only the employer's own staff can apply for."""
+    return bool(INTERNAL_TITLE.search(norm(title)) or INTERNAL_TEXT.search(norm(desc)))
+
+
+def town_name(text):
+    """ "harrogate" -> "Harrogate". A name with any capital letter stays as it is."""
+    text = str(text or "").strip()
+    return text.title() if text.islower() else text
+
+
+def title_share(phrase, title):
+    """How much of the phrase is in the title: "teaching assistant" in "SEN
+    Teaching Assistant" is 1.0, in "Teacher" 0.0."""
+    words = _words(phrase)
+    return sum(1 for w in words if _hit(w, norm(title))) / len(words) if words else 0
+
+
+def miles(a, b):
+    """Straight-line miles between two (latitude, longitude) points."""
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 3958.8 * 2 * math.asin(math.sqrt(h))
 
 
 def tidy(job):
@@ -933,17 +1302,32 @@ def show_address(email):
             f'{cut(local)}<span style="color:inherit">@</span>{cut(domain)}</span>')
 
 
-# The job type, as the email says it. Only Adzuna gives it (contract_time and
-# contract_type). Reed's search answer has no job type, so a Reed ad shows none.
-# A value that is not in this list is not shown.
+# The job type, as the email says it. Adzuna, NHS Jobs and Teaching Vacancies
+# give it. Reed's search answer and Find an apprenticeship have no job type, so
+# their ads show none. A value that is not in this list is not shown.
 TYPE_TEXT = {"full_time": "full-time", "part_time": "part-time",
              "permanent": "permanent", "contract": "contract", "temp": "temporary"}
 
 
+# The credit under each job ad: the service that has the ad. Adzuna's terms ask
+# for "Jobs by Adzuna" on each Adzuna job ad.
+CREDIT = {"adzuna": ("Jobs by Adzuna", "https://www.adzuna.co.uk"),
+          "nhs": ("NHS Jobs", "https://www.jobs.nhs.uk"),
+          "schools": ("Teaching Vacancies", "https://teaching-vacancies.service.gov.uk"),
+          "apprenticeships": ("Find an apprenticeship", "https://www.findapprenticeship.service.gov.uk")}
+# Teaching Vacancies gives its ads under the Open Government Licence, which
+# asks for this line. Find an apprenticeship is a GOV.UK service too.
+OGL_SOURCES = {"schools", "apprenticeships"}
+OGL_URL = "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
+OGL_TEXT = "Some job ads in this email contain public sector information licensed under the Open Government Licence v3.0."
+
+
 def job_type(job):
-    """ "full-time, permanent", or "" when the board gives no job type."""
+    """ "full-time, permanent", or "" when the board gives no job type. An ad
+    for full-time or part-time work (Teaching Vacancies) says "or"."""
     have = job.get("types") or ()
-    return ", ".join(text for t, text in TYPE_TEXT.items() if t in have)
+    kind = ", ".join(text for t, text in TYPE_TEXT.items() if t in have)
+    return kind.replace("full-time, part-time", "full-time or part-time")
 
 
 def reasons(job):
@@ -981,9 +1365,8 @@ def render(jobs, prefs, manage_url, st, email=""):
         why = " · ".join(nowrap(escape(w)) if w.startswith("£") or w == job_type(j) else escape(w)
                          for w in reasons(j))
         url = escape(j["url"], quote=True)
-        # Adzuna's terms ask for a credit on each Adzuna job ad.
-        credit = (f' · <a href="https://www.adzuna.co.uk" style="{link}">Jobs by Adzuna</a>'
-                  if j.get("source") == "adzuna" else "")
+        name, home = CREDIT.get(j.get("source"), ("", ""))
+        credit = f' · <a href="{home}" style="{link};white-space:nowrap">{name}</a>' if name else ""
         # The title is a heading, so a screen reader can jump from job to job,
         # and each job's details come after its title, as in the plain text.
         rows.append(f"""
@@ -1002,6 +1385,12 @@ def render(jobs, prefs, manage_url, st, email=""):
     One person runs this for free. If it helps you, you can {' or '.join(links)}. It is optional.
   </p>"""
 
+    ogl = ""
+    if any(j.get("source") in OGL_SOURCES for j in jobs):
+        licence = (f'<a href="{OGL_URL}" style="color:{C["text"]};text-decoration:underline">'
+                   "Open Government Licence v3.0</a>")
+        ogl = (f'<p style="font:15px/1.6 {F};color:{C["muted"]};margin:28px 0 0">'
+               + OGL_TEXT.replace("Open Government Licence v3.0", licence) + "</p>\n  ")
     n = len(jobs)
     # The inbox shows this after the subject. Without it, it shows the brand
     # and the heading again. The filler stops the body text from following it.
@@ -1030,7 +1419,7 @@ def render(jobs, prefs, manage_url, st, email=""):
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
   </p>{support}
-  <p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
+  {ogl}<p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.
   </p>
   <p style="font:15px/2 {F};color:{C['muted']};margin:12px 0 0">
@@ -1071,13 +1460,16 @@ def render_text(jobs, prefs, manage_url, st, email=""):
         why = ", ".join(reasons(j))
         lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
-        lines += ["  Jobs by Adzuna: https://www.adzuna.co.uk"] if j.get("source") == "adzuna" else []
+        name, home = CREDIT.get(j.get("source"), ("", ""))
+        lines += [f"  {name}: {home}"] if name else []
         lines += [f"  {j['url']}", ""]
     site = st["site_url"].rstrip("/") + "/"
     lines += ["Apply early. Many employers read applications as they arrive.", ""]
     support = [f"{t}: {u}" for u, t in ((st["coffee_url"], "Buy me a coffee"), (st["monthly_url"], "Give £1 a month")) if u]
     if support:
         lines += ["One person runs this for free. If it helps you, you can support it. It is optional."] + support + [""]
+    if any(j.get("source") in OGL_SOURCES for j in jobs):
+        lines += [OGL_TEXT, OGL_URL, ""]
     lines += [f"You get this because you signed up at {st['brand_name']}.",
               f"To change your settings, send the form again with {email or 'this email address'}.",
               "Your new settings replace all your earlier settings. Send all of them again, not only the changes.",
@@ -1344,8 +1736,8 @@ def main():
         quality(subs, searcher, st, args.dry_run)
     except Exception as e:                                       # noqa: BLE001
         print(f"  quality: no summary this time ({type(e).__name__})")   # counts never stop the run
-    print(f"  sent {sent}, nothing new for {skipped}, failed {failed}, "
-          f"API calls adzuna={searcher.calls['adzuna']} reed={searcher.calls['reed']}")
+    print(f"  sent {sent}, nothing new for {skipped}, failed {failed}, API calls "
+          + " ".join(f"{src}={n}" for src, n in searcher.calls.items()))
 
 
 if __name__ == "__main__":
