@@ -157,7 +157,7 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `max_jobs_per_email` | Most jobs in one email (12) |
 | `min_score` | Lowest score that gets sent (35 of 100) |
 | `max_days_old` | Ignore adverts older than this, on both boards (14). Reed adverts with no date are ignored too |
-| `max_calls_per_source` | Most Reed and most Adzuna calls in one run (120 each) |
+| `max_calls_per_source` | Most Reed and most Adzuna calls in one run (100 each) |
 | `max_emails_per_run` | Most job emails in one run (50), so 50 of Resend's 100 a day stay for confirmation emails |
 
 You must change 3 values in `config.json`: `email_from` (the same sender as
@@ -310,7 +310,7 @@ distance, share one search. Each job then gets a score out of 100:
 | 4 a skill, up to 12 | Each of their skills that the advert names |
 | 8 | Salary at or above their lowest salary. An hourly rate counts as 37.5 hours a week for 52 weeks |
 | 5 | Job type matches, when the board gives one. Full-time or part-time and permanent or contract are checked as 2 separate questions |
-| 10 or 6 | A local result (10), or a remote result that says remote (6) |
+| 10 or 6 | A local result (10), or a remote result that says remote (6). A remote result that needs office days in their own place counts as local (10) |
 
 The most is 100. A job needs `min_score` (35) to go in an email.
 
@@ -347,6 +347,10 @@ These remove a job:
 - A known salary under their lowest.
 - A known job type that is wrong.
 - A remote result that does not say remote.
+- A remote result that needs days in an office ("Hybrid: 3 days a week in
+  our Leeds office", "office based"), for someone who asked for remote
+  only, or when the office is not in their place. "Fully remote" or
+  "remote-first" in the ad keeps it.
 - An advert older than `max_days_old`.
 
 For the level rules:
@@ -385,7 +389,10 @@ Salaries:
   most 3 calls per source, or 6 with remote. Searches that other people
   already made in the same run cost nothing. Adzuna's free limits are
   usually about 250 calls a day and 2,500 a month for each key, for
-  internbot and this together. Check the limits on your Adzuna and Reed
+  internbot and this together. People are checked only on weekdays, apart
+  from the first check of a new person. So most runs that make calls are on
+  the 23 or fewer weekdays in a month. At 100 calls a run, that is about 2,300
+  Adzuna calls a month, plus the first checks at weekends. Check the limits on your Adzuna and Reed
   developer pages. If you have many subscribers, set a lower
   `max_calls_per_source`, or ask Adzuna for a higher limit.
 - **Adzuna credit.** Adzuna's terms ask for a credit on each Adzuna job ad.

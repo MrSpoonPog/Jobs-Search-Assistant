@@ -53,7 +53,7 @@ DEFAULTS = {
     "max_jobs_per_email": 12,
     "min_score": 35,
     "max_days_old": 14,
-    "max_calls_per_source": 120,
+    "max_calls_per_source": 100,
     "max_emails_per_run": 50,
 }
 
@@ -481,6 +481,34 @@ def _hit(word, text):
     return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
 
 
+# A job from the remote search that needs days in an office: "Hybrid: 3 days a
+# week in our Leeds office", "office based", "monthly office days". Not for
+# someone who asked for remote work only, and not when the office is outside
+# their place: the place search would have found it.
+OFFICE_DAYS = re.compile(
+    r"(?<!\w)(?:hybrid(?:\s*[:(]|\s+(?:working|role|basis|pattern|position)(?!\w))"
+    r"|(?:\d|one|two|three|four) days? (?:a |per |each )?(?:week |month )?(?:in|at) (?:the|our|an?) "
+    r"(?:[a-z]+ ){0,2}(?:office|site|hub|branch)(?!\w)"
+    r"|office[- ]based|office days?(?!\w)|commuting distance)")
+FULLY_REMOTE = re.compile(r"(?<!\w)(?:fully remote|100% remote|remote[- ]first|remote only|entirely remote)(?!\w)")
+
+
+def needs_office(title, desc):
+    """True if a remote-search ad says the job needs days in an office."""
+    if FULLY_REMOTE.search(f"{title} {desc}"):
+        return False
+    return bool(re.search(r"(?<!\w)hybrid(?!\w)", title) or OFFICE_DAYS.search(desc))
+
+
+def in_place(job, prefs):
+    """Is the ad's place the person's own place? ("Leeds, West Yorkshire" for "Leeds")"""
+    mine = norm(prefs["location"]).split(",")[0].strip()
+    theirs = norm(job.get("location") or "")
+    first = theirs.split(",")[0].strip()
+    return bool(mine) and (re.search(rf"(?<!\w){re.escape(mine)}(?!\w)", theirs) is not None
+                           or bool(first) and re.search(rf"(?<!\w){re.escape(first)}(?!\w)", mine) is not None)
+
+
 def score(job, prefs):
     """Return (points, reasons) or (None, None) if the job is not a fit."""
     title = norm(job["title"])
@@ -602,8 +630,15 @@ def score(job, prefs):
     if job.get("remote"):
         if not re.search(r"remote|home based|work from home|wfh", f"{title} {desc} {norm(job['location'])}"):
             return None, None
-        why.append("remote")
-        pts += 6
+        if needs_office(title, desc):
+            # An office job that only the remote search found: fine if the
+            # office is in their place (or they said anywhere in the UK).
+            if prefs.get("remote_only") or (prefs["location"] and not in_place(job, prefs)):
+                return None, None
+            pts += 10
+        else:
+            why.append("remote")
+            pts += 6
     else:
         pts += 10
 
@@ -721,6 +756,31 @@ def show_address(email):
             f'{cut(local)}<span style="color:inherit">@</span>{cut(domain)}</span>')
 
 
+# The job type, as the email says it. Only Adzuna gives it (contract_time and
+# contract_type). Reed's search answer has no job type, so a Reed ad shows none.
+# A value that is not in this list is not shown.
+TYPE_TEXT = {"full_time": "full-time", "part_time": "part-time",
+             "permanent": "permanent", "contract": "contract", "temp": "temporary"}
+
+
+def job_type(job):
+    """ "full-time, permanent", or "" when the board gives no job type."""
+    have = job.get("types") or ()
+    return ", ".join(text for t, text in TYPE_TEXT.items() if t in have)
+
+
+def reasons(job):
+    """The short line under each job: why it fits, the pay and the job type.
+    The job type comes after the pay, or where the pay would be:
+    "title match · junior · £24,000 · full-time, permanent · mentions SQL"."""
+    why = [w for w in job["why"] if w != "new"][:4]
+    if kind := job_type(job):
+        pay = [i + 1 for i, w in enumerate(why) if w.startswith("£")]
+        rest = [i for i, w in enumerate(why) if w.startswith("mentions ") or w == "remote"]
+        why.insert((pay or rest or [len(why)])[0], kind)
+    return why
+
+
 def render(jobs, prefs, manage_url, st, email=""):
     """The job email. Links are underlined, the only filled shape is none:
     each job title IS the link, so nothing looks clickable that is not."""
@@ -740,8 +800,9 @@ def render(jobs, prefs, manage_url, st, email=""):
                           for x in (j["company"], j["location"], age) if x and x not in HIDE)
         new = (f'<span style="font:700 12px {M};color:{C["lime"]};letter-spacing:.06em">NEW</span>&nbsp; '
                if days is not None and days <= 2 else "")
-        why = " · ".join(nowrap(escape(w)) if w.startswith("£") else escape(w)
-                         for w in [w for w in j["why"] if w != "new"][:4])
+        # The pay and the job type each stay on one line.
+        why = " · ".join(nowrap(escape(w)) if w.startswith("£") or w == job_type(j) else escape(w)
+                         for w in reasons(j))
         url = escape(j["url"], quote=True)
         # Adzuna's terms ask for a credit on each Adzuna job ad.
         credit = (f' · <a href="https://www.adzuna.co.uk" style="{link}">Jobs by Adzuna</a>'
@@ -830,7 +891,7 @@ def render_text(jobs, prefs, manage_url, st, email=""):
         posted = parse_date(j.get("posted"))
         days = max(0, (NOW - posted).days) if posted else None
         age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
-        why = ", ".join([w for w in j["why"] if w != "new"][:4])
+        why = ", ".join(reasons(j))
         lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
         lines += ["  Jobs by Adzuna: https://www.adzuna.co.uk"] if j.get("source") == "adzuna" else []
