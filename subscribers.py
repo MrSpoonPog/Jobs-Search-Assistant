@@ -44,11 +44,18 @@ from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
 from html import escape, unescape
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 import requests
 
 import fetch as base
 from fetch import NOW, TIMEOUT, UA, clean, norm, parse_date
+
+try:
+    UK = ZoneInfo("Europe/London")   # closing times are UK times
+except KeyError:                     # no time zone data on this computer
+    UK = timezone.utc
+TODAY = NOW.astimezone(UK).date()
 
 DEFAULTS = {
     "brand_name": "Low Noise",
@@ -447,9 +454,18 @@ class Searcher:
             return None
         out = []
         for j in r.json().get("results", []):
+            # We asked for ads up to max_days_old. An older date (such as 1 Jan
+            # 1970) is wrong: leave the ad out. A date more than 1 day ahead is
+            # wrong too: the ad shows no age and gets no points for it.
+            created = parse_date(j.get("created"))
+            age = days_ago(created)
+            if age is not None and age > self.max_days:
+                continue
+            created = created if age is not None else None
             job = base.mk(j.get("title"), clean((j.get("company") or {}).get("display_name")) or "Unknown",
                           j.get("redirect_url") or "", (j.get("location") or {}).get("display_name"),
-                          parse_date(j.get("created")), "adzuna", None, j.get("description"))
+                          created, "adzuna", None, j.get("description"))
+            set_closing(job, (None, None, None))   # Adzuna gives no closing date
             job["salary_min"] = j.get("salary_min")
             job["salary_max"] = j.get("salary_max")
             # Adzuna guesses a salary for ads that give none, and marks the guess
@@ -484,16 +500,20 @@ class Searcher:
             return None
         out = []
         for j in r.json().get("results", []):
-            # Reed dates are dd/mm/yyyy - parse_date would read them wrongly.
-            posted = None
-            if m := re.match(r"(\d{2})/(\d{2})/(\d{4})", str(j.get("date") or "")):
-                posted = parse_date(f"{m[3]}-{m[2]}-{m[1]}")
-            # Reed has no age filter, so apply the Adzuna limit here.
-            if posted is None or (NOW - posted).days > self.max_days:
+            posted = reed_date(j.get("date"))
+            age = days_ago(posted)
+            # Reed has no age filter, so apply the Adzuna limit here. An ad with
+            # no date, or a date more than 1 day ahead, is left out too.
+            if age is None or age > self.max_days:
+                continue
+            # The closing date is the last day to apply. After it, the ad is left out.
+            ends = closing(j.get("expirationDate"))
+            if closed(ends):
                 continue
             job = base.mk(j.get("jobTitle"), clean(j.get("employerName")) or "Unknown",
                           j.get("jobUrl") or "", j.get("locationName"), posted, "reed", None,
                           j.get("jobDescription"))
+            set_closing(job, ends)
             job["salary_min"] = j.get("minimumSalary")
             job["salary_max"] = j.get("maximumSalary")
             job["types"] = set()
@@ -607,9 +627,9 @@ class Searcher:
         out = []
         for v in root.iter("vacancyDetails"):
             kind = norm(v.findtext("type") or "").strip()
-            closes = parse_date(v.findtext("closeDate"))
+            ends = closing(v.findtext("closeDate"))
             posted = parse_date((v.findtext("postDate") or "")[:19])
-            if kind in NHS_UNPAID or (closes and closes.date() < NOW.date()):
+            if kind in NHS_UNPAID or closed(ends):
                 continue
             if posted is None or (NOW - posted).days > self.max_days:
                 continue
@@ -623,6 +643,7 @@ class Searcher:
                           town_name(places[0].split(",")[0]) if places else "", posted, "nhs", None,
                           v.findtext("description"))
             job["salary_min"], job["salary_max"] = pay_range(v.findtext("salary"))
+            set_closing(job, ends)
             job["types"] = {NHS_TYPES[kind]} if kind in NHS_TYPES else set()
             job["remote"] = False
             # "Leeds, LS1 3EX" -> "LS1 3EX", to check the distance below.
@@ -670,8 +691,8 @@ class Searcher:
 
     def _school_ad(self, x):
         posted = parse_date(x.get("datePosted"))
-        closes = parse_date(x.get("validThrough"))
-        if posted is None or (NOW - posted).days > self.max_days or (closes and closes < NOW):
+        ends = closing(x.get("validThrough"))
+        if posted is None or (NOW - posted).days > self.max_days or closed(ends):
             return None
         if internal_only(x.get("title"), clean(x.get("description"))):
             return None
@@ -687,6 +708,7 @@ class Searcher:
                       posted, "schools", None, x.get("description"))
         # Only the first line: the lines after it are pay scales ("MPS 1-6").
         job["salary_min"], job["salary_max"] = pay_range(re.split(r"[\r\n]", str(pay or ""))[0])
+        set_closing(job, ends)
         kinds = x.get("employmentType") or []
         job["types"] = {SCHOOL_TYPES[t] for t in ([kinds] if isinstance(kinds, str) else kinds) if t in SCHOOL_TYPES}
         job["remote"] = False
@@ -766,8 +788,8 @@ class Searcher:
         if not isinstance(v, dict):
             return None
         posted = parse_date(v.get("postedDate"))
-        closes = parse_date(v.get("closingDate"))
-        if posted is None or (NOW - posted).days > self.max_days or (closes and closes.date() < NOW.date()):
+        ends = closing(v.get("closingDate"))
+        if posted is None or (NOW - posted).days > self.max_days or closed(ends):
             return None
         title = v.get("title") or ""
         if not re.search(r"apprentice", title, re.I):
@@ -781,6 +803,7 @@ class Searcher:
         wage = v.get("wage") or {}
         amount = wage.get("wageAmount") if wage.get("wageType") == "Custom" else None
         job["salary_min"] = job["salary_max"] = amount if isinstance(amount, (int, float)) and amount >= 5000 else None
+        set_closing(job, ends)
         job["types"] = set()
         job["remote"] = False
         return tidy(job)
@@ -835,6 +858,83 @@ def tidy(job):
     for k in ("title", "company", "location", "desc"):
         job[k] = unescape(job.get(k) or "")
     return job
+
+
+def reed_date(value):
+    """A Reed date: dd/mm/yyyy ("23/12/2026"), which parse_date would read
+    wrongly. An ISO date ("2026-12-23") is read too. Returns a UTC datetime
+    (midnight for dd/mm/yyyy), or None for no date or a bad date ("31/02/2026",
+    "soon")."""
+    m = re.match(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})(?!\d)", str(value or ""))
+    if not m:
+        return parse_date(value) if isinstance(value, str) else None
+    try:
+        return datetime(int(m[3]), int(m[2]), int(m[1]), tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def days_ago(when):
+    """Whole days from a date to today, in calendar days (UTC), so an ad from
+    23:00 yesterday is 1 day old, not 0. Up to 1 day ahead counts as today
+    (clocks differ). None for no date, or a bad one (more than 1 day ahead)."""
+    if not isinstance(when, datetime):
+        when = parse_date(when)
+    try:
+        if when is None or when > NOW + timedelta(days=1):
+            return None
+        return max(0, (NOW.date() - when.astimezone(timezone.utc).date()).days)
+    except (OverflowError, TypeError, ValueError):
+        return None
+
+
+def closing(value):
+    """When an ad closes, in UK time: (the last day to apply, the closing
+    time on that day or None, the moment it closes or None).
+    - A date only ("2027-01-04", or Reed's "04/01/2027"): all of that day.
+    - A date and a time ("2027-01-29T09:00:00+00:00"): that day, up to 9am.
+      23:59 or later is the end of the day, so no time is shown.
+    - Midnight ("2027-01-29T00:00:00"): the start of 29 January, so the last
+      day is 28 January. If the job board meant the end of the day, the email
+      shows a day too early, never a day too late.
+    (None, None, None) for no date or a bad date."""
+    text = str(value or "").strip()
+    if re.match(r"\d{1,2}/\d{1,2}/\d{4}", text):
+        when = reed_date(text)
+        return (when.date(), None, None) if when else (None, None, None)
+    when = parse_date(text) if text else None
+    if when is None:
+        return None, None, None
+    # parse_date reads a bad time ("2019-08-24T:14:15") as the date alone.
+    if not re.match(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", text):
+        return when.date(), None, None
+    try:
+        local = when.astimezone(UK)
+    except (OverflowError, ValueError):
+        return None, None, None
+    if (local.hour, local.minute) == (0, 0):
+        return local.date() - timedelta(days=1), None, when
+    if (local.hour, local.minute) >= (23, 59):
+        return local.date(), None, when
+    return local.date(), clock_text(local), when
+
+
+def clock_text(t):
+    """9am, 5:30pm, midday (the GOV.UK style)."""
+    if (t.hour, t.minute) == (12, 0):
+        return "midday"
+    return f"{t.hour % 12 or 12}{f':{t.minute:02d}' if t.minute else ''}{'am' if t.hour < 12 else 'pm'}"
+
+
+def closed(ends):
+    """True when the closing date or time from closing() has gone."""
+    day, _, moment = ends
+    return day is not None and (day < TODAY or (moment is not None and moment <= NOW))
+
+
+def set_closing(job, ends):
+    job["closes"] = ends[0].isoformat() if ends[0] else None
+    job["closes_time"] = ends[1]
 
 
 def jobs_for(prefs, searcher):
@@ -1181,9 +1281,8 @@ def score(job, prefs):
         pts += 5
 
     # 5. Freshness. Early applications get read.
-    posted = parse_date(job.get("posted"))
-    if posted:
-        age = (NOW - posted).days
+    age = days_ago(job.get("posted"))
+    if age is not None:
         if age <= 2:
             pts += 20
             why.append("new")
@@ -1304,7 +1403,9 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
             continue
         seen.add(dup)
         ranked.append({**job, "score": pts, "why": why, "key": key, "dup": dup, "place": place})
-    ranked.sort(key=lambda j: (j["score"], j.get("posted") or ""), reverse=True)
+    # Best score first. With the same score, an ad in the person's own place
+    # goes first (it is nearer than one found by distance), then the newest.
+    ranked.sort(key=lambda j: (j["score"], in_place(j, prefs), j.get("posted") or ""), reverse=True)
     COUNTS["ads picked"] += min(len(ranked), limit)
     return ranked[:limit]
 
@@ -1375,6 +1476,26 @@ def reasons(job):
     return why
 
 
+def age_text(days):
+    """ "today", "1 day ago", "5 days ago", or "" when there is no date."""
+    return "" if days is None else "today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago"
+
+
+def closes_text(job):
+    """ "closes today at 9am", "closes tomorrow" or "closes in 3 days" when the
+    ad closes in 7 days or less, else "". The time shows only for today and
+    tomorrow, and only when the ad closes before the end of the day. Adzuna
+    gives no closing date."""
+    try:
+        left = (datetime.strptime(job.get("closes") or "", "%Y-%m-%d").date() - TODAY).days
+    except (TypeError, ValueError):
+        return ""
+    if not 0 <= left <= 7:
+        return ""
+    at = f" at {job['closes_time']}" if left <= 1 and job.get("closes_time") else ""
+    return ("closes today" if left == 0 else "closes tomorrow" if left == 1 else f"closes in {left} days") + at
+
+
 def render(jobs, prefs, manage_url, st, email=""):
     """The job email. Links are underlined, the only filled shape is none:
     each job title IS the link, so nothing looks clickable that is not."""
@@ -1387,12 +1508,16 @@ def render(jobs, prefs, manage_url, st, email=""):
 
     rows = []
     for j in jobs:
-        posted = parse_date(j.get("posted"))
-        days = max(0, (NOW - posted).days) if posted else None
-        age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
+        days = days_ago(j.get("posted"))
+        age, ends = age_text(days), closes_text(j)
         nowrap = lambda x: f'<span style="white-space:nowrap">{x}</span>'
-        meta = " · ".join(nowrap(escape(x)) if x == age else escape(x)
-                          for x in (j["company"], j["location"], age) if x and x not in HIDE)
+        meta = " · ".join([escape(x) for x in (j["company"], j["location"]) if x and x not in HIDE]
+                          + ([nowrap(age)] if age else []))
+        if ends:
+            # A closing date in 7 days or less is in bold, in the brightest text
+            # colour: weight, not colour, shows that it matters.
+            # "&nbsp;·" keeps the dot at the end of a line, not at the start of the next.
+            meta += ("&nbsp;· " if meta else "") + f'<strong style="color:{C["strong"]};white-space:nowrap">{ends}</strong>'
         new = (f'<span style="font:700 12px {M};color:{C["accent"]};letter-spacing:.06em">NEW</span>&nbsp; '
                if days is not None and days <= 2 else "")
         # The pay and the job type each stay on one line.
@@ -1489,11 +1614,10 @@ def render_text(jobs, prefs, manage_url, st, email=""):
     lines = [f"{hi}, {n} job ad{'s' if n != 1 else ''} for you",
              f"{', '.join(prefs['wants'])} - {where}. The best job ads are at the top.", ""]
     for j in jobs:
-        posted = parse_date(j.get("posted"))
-        days = max(0, (NOW - posted).days) if posted else None
-        age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
+        age = age_text(days_ago(j.get("posted")))
         why = ", ".join(reasons(j))
-        lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x and x not in HIDE)]
+        lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age, closes_text(j))
+                                                if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
         name, home = CREDIT.get(j.get("source"), ("", ""))
         lines += [f"  {name}: {home}"] if name else []
@@ -1587,7 +1711,7 @@ def preview(path, st):
          "why": ["close title match", "mentions Python, SQL", "new"]},
         {"title": "Data Analyst - Remote", "company": "Hollin Health", "location": "UK (remote)",
          "posted": (NOW - day * 5).isoformat(), "url": "https://example.com/3", "source": "reed",
-         "why": ["title match", "remote", "£28,000"]},
+         "closes": (NOW + day * 3).date().isoformat(), "why": ["title match", "remote", "£28,000"]},
     ]
     st = {**st, "coffee_url": st["coffee_url"] or "https://ko-fi.com/",
           "monthly_url": st["monthly_url"] or "https://ko-fi.com/"}

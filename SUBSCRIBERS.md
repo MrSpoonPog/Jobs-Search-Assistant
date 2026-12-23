@@ -336,13 +336,15 @@ distance, share one search. Each job then gets a score out of 100:
 |---|---|
 | 45, 28 or 12 | All words of a wanted job in the title (45); half of them or more in the title and the rest in the description (28); or all of them only in the description (12) |
 | 18 or 6 | A word for their level in the title (18), else 6. For "senior", only a senior title gets 18. A senior title gets −15 instead when a student or graduate chose "any level" |
-| 20, 12 or 5 | Posted in the last 2 days (20), 7 days (12) or 14 days (5) |
+| 20, 12 or 5 | Posted in the last 2 days (20), 7 days (12) or 14 days (5). Days are calendar days, so an ad from 11pm yesterday is 1 day old |
 | 4 a skill, up to 12 | Each of their skills that the advert names |
 | 8 | Salary at or above their lowest salary. An hourly rate counts as 37.5 hours a week for 52 weeks |
 | 5 | Job type matches, when the board gives one. Full-time or part-time and permanent or contract are checked as 2 separate questions |
 | 10 or 6 | A local result (10), or a remote result that says remote (6). A remote result that needs office days in their own place counts as local (10) |
 
-The most is 100. A job needs `min_score` (35) to go in an email.
+The most is 100. A job needs `min_score` (35) to go in an email. The
+highest score goes first. With the same score, an ad in the person's own
+place goes before an ad found by distance, then the newest goes first.
 
 Words of 4 letters or fewer must match a whole word, so "java" does not
 find "JavaScript" and "IT" does not find "Italian". Longer words can match
@@ -434,6 +436,22 @@ Salaries:
   or a figure with no unit that is less than £5,000.
 - Find an apprenticeship: I use only a set yearly wage. "Apprenticeship
   minimum wage" and "competitive salary" have no figure.
+
+Closing dates:
+
+- Reed, NHS Jobs, Teaching Vacancies and Find an apprenticeship give a
+  closing date. Adzuna does not.
+- When the ad closes in 7 days or less, the email shows "closes in 3
+  days", "closes tomorrow" or "closes today", in bold. Later dates do not
+  show, so the email stays short.
+- For today and tomorrow, the email also shows the time when the ad closes
+  before the end of the day: "closes today at 9am". Many Teaching
+  Vacancies ads close at 9am or midday.
+- Times are UK times. A closing time of midnight is the start of that day,
+  so the last day to apply is the day before. If the job board meant the
+  end of the day, the email shows the date 1 day too early, never 1 day
+  too late.
+- An ad whose closing date or time has passed is left out.
 
 Words to leave out (optional, "Leave out job ads with these words" on the
 form):
