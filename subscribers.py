@@ -826,6 +826,93 @@ def pay_range(text):
     return low, top
 
 
+# Job families. A title that has only part of the wanted job ("Kitchen
+# Assistant" for "healthcare assistant", when the hospital ad text says
+# "healthcare") is a different job when the title names a family here, the
+# wanted job names a family here, and they share none. Each family lists
+# whole job phrases, not single general words, and a word that is in no
+# family never stops a match: "Store Assistant" and "Customer Assistant"
+# are retail, so they stay for "retail assistant".
+JOB_FAMILIES = {
+    "care": r"care (?:assistant|worker|giver|home|support|team leader)s?|carers?|caregivers?|healthcare|health care"
+            r"|nursing (?:assistant|auxiliary|associate)s?|support workers?|hcas?|clinical support|domiciliary|personal care",
+    "childcare": r"nursery|childcare|child care|early years|nann(?:y|ies)|creche|childminders?",
+    "nursing": r"(?:staff|registered|adult|general|ward|mental health|community|practice|theatre|scrub|district"
+               r"|paediatric|neonatal|school) nurses?|rgn|rmn|nurse practitioners?",
+    "dental": r"dental|dentists?",
+    "kitchen": r"kitchen|catering|chefs?(?! de rang)|cooks?|commis|sous chefs?|chef de partie",
+    "front of house": r"waiters?|waitress(?:es)?|waiting staff|chef de rang|bar (?:staff|person|tender)s?|bartenders?"
+                      r"|front of house|baristas?",
+    "cleaning": r"cleaners?|cleaning|housekeep\w*|domestic (?:assistant|operative)s?|janitors?",
+    "retail": r"retail|sales assistants?|shop|stores? (?:assistant|colleague|associate|staff|manager|supervisor)s?"
+              r"|customer assistants?|cashiers?|checkout|shop floor|sales floor|merchandis\w*",
+    "customer service": r"customer (?:service|services|support|advisor|adviser|experience)|call cent(?:re|er)"
+                        r"|contact cent(?:re|er)",
+    "it": r"it (?:support|technician|engineer|analyst|helpdesk|service desk|apprentice|manager)s?|ict|help ?desk"
+          r"|service desk|desktop (?:support|engineer|analyst)s?|technical support|(?:1st|2nd|3rd|first|second|third) line"
+          r"|systems? (?:administrator|admin|engineer|analyst)s?|network (?:engineer|administrator|technician)s?"
+          r"|infrastructure|data cent(?:re|er)|database (?:administrator|admin)s?|dbas?",
+    "office": r"office (?:administrator|admin|assistant|manager|junior|coordinator)s?"
+              r"|admin(?:istrative|istration)? (?:assistant|officer|support|apprentice|clerk|coordinator)s?"
+              r"|receptionists?|secretar(?:y|ies)|data entry|clerks?",
+    "finance": r"account(?:ant|ants|ancy|s|ing)|finance|financial|payroll|tax|bookkeep\w*|audit\w*|credit control\w*"
+               r"|(?:purchase|sales) ledger",
+    "sales": r"sales (?:executive|representative|rep|manager|consultant|advisor|adviser|agent|negotiator|person"
+             r"|coordinator)s?|business development|telesales|telemarketing|account managers?|lead generation",
+    "marketing": r"marketing|social media|seo|ppc|brand (?:executive|manager|assistant)s?"
+                 r"|content (?:executive|writer|marketing|creator|manager)s?|campaigns?",
+    "maths": r"math(?:s|ematics)?",
+    "science": r"science|physics|chemistry|biology",
+    "english": r"english|literacy",
+    "humanities": r"history|geography",
+    "music": r"music",
+    "languages": r"french|spanish|german|mfl|modern (?:foreign )?languages",
+    "electrical": r"electric(?:al|ian|ians)|sparky",
+    "plumbing": r"plumb(?:er|ers|ing)|heating|gas (?:engineer|safe)",
+    "joinery": r"joiner(?:s|y)?|carpent(?:er|ers|ry)",
+    "building": r"brick(?:layer|layers|laying|work)|plaster(?:er|ers|ing)|painters?|decorat(?:or|ors|ing)|roof(?:er|ers|ing)",
+    "engineering": r"(?:mechanical|civil|structural|design|chemical|process|manufacturing|production|quality|project"
+                   r"|aerospace|automotive) engineers?",
+    "mechanic": r"mechanics?|(?:vehicle|motor|car|hgv|plant|bus|fleet|mobile) (?:mechanic|technician|fitter)s?"
+                r"|mot (?:tester|technician)s?|tyre fitters?",
+    "hgv": r"hgv|lgv|class (?:1|2|one|two)|c ?\+ ?e|cat(?:egory)? c|tipper|artic",
+    "delivery": r"delivery drivers?|van drivers?|couriers?|multi ?drop|parcel|last mile",
+    "warehouse": r"warehouse|fork ?lifts?|flt|reach truck|counterbalance|pickers?|packers?|picking|packing|goods in",
+    "bus": r"bus drivers?|coach drivers?|pcv",
+    "training": r"(?:nvq|trainer|training|apprenticeship|end point|epa|skills|learning|vocational|qualifications?"
+                r"|teaching) assessors?|assessor trainers?|trainer assessors?|trainers?|tutors?|learning and development",
+    "insurance": r"(?:claims?|damage|motor|loss|property|insurance) assessors?|loss adjusters?|claims? handlers?",
+    "health assessment": r"(?:disability|pip|health|occupational|clinical|functional|mental health|needs) assessors?"
+                         r"|assessment practitioners?",
+    "energy": r"(?:domestic energy|energy|epc|retrofit|heat loss) assessors?",
+    "data analysis": r"data (?:analyst|analysis|analytics|insight|visuali[sz]ation|reporting)s?|insights?|analytics"
+                     r"|business intelligence|bi (?:analyst|developer)s?|reporting analysts?|mi analysts?|data scien\w*",
+    "data engineering": r"data engineers?|analytics engineers?|machine learning|ml engineers?|data platform"
+                        r"|data architects?|etl|big data",
+    "business analysis": r"business analysts?|business analysis",
+    "software": r"(?:software|web|front ?end|back ?end|full ?stack|python|java|javascript|php|mobile|ios|android"
+                r"|application|game) (?:developer|engineer|programmer)s?|developers?|programmers?|devops",
+    "project": r"project (?:manager|coordinator|officer|lead|support|administrator)s?"
+               r"|programme (?:manager|coordinator|lead)s?|delivery managers?|pmo|scrum masters?",
+    "legal": r"legal|paralegals?|solicitors?|conveyanc\w*|litigation|lawyers?",
+    "social work": r"social workers?|social work",
+    "security": r"security (?:officer|guard)s?|door supervisors?|cctv",
+}
+FAMILY_RX = {name: re.compile(rf"(?<!\w)(?:{rx})(?!\w)") for name, rx in JOB_FAMILIES.items()}
+
+
+def families(text):
+    text = re.sub(r"\s+", " ", re.sub(r"[-/]", " ", norm(text)))
+    return {name for name, rx in FAMILY_RX.items() if rx.search(text)}
+
+
+def other_job(phrase, title):
+    """True when the title is a different kind of job from the wanted one:
+    both name a job family, and they share none."""
+    want, have = families(phrase), families(title)
+    return bool(want and have and not want & have)
+
+
 # NHS Jobs gives most bank and locum pay as pounds and pence with no unit.
 NHS_HOURLY = re.compile(r"\s*£\s?(\d{1,2}\.\d{2})(?:\s*(?:to|-|–)\s*£\s?(\d{1,2}\.\d{2}))?\s*")
 
@@ -1220,6 +1307,8 @@ def score(job, prefs):
         in_ad = all(_hit(w, f"{title} {desc}") for w in words)
         if share == 1:
             best = max(best, 45)
+        elif other_job(phrase, title):   # "Kitchen Assistant" is not a "healthcare assistant" job
+            continue
         elif share >= 0.5 and in_ad:     # "Data Engineer" is not a "data analyst" job
             best = max(best, 28)
         elif all(_hit(w, desc) for w in words):
