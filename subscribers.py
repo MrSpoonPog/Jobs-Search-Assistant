@@ -1098,7 +1098,7 @@ def left_out_rx(term):
 # Things nobody should pay for to get a job.
 _FOR = (r"(?:course|training|programme|diploma|bootcamp|academy|certificate|certification|qualification"
         r"|exam|licen[cs]e|registration|enrolment|enrollment|admin|administration|processing|application"
-        r"|placement|interview|assessment|evaluation|induction|compliance|medical|vetting|dbs|background"
+        r"|placement|interview|assessment|evaluation|induction|onboarding|compliance|medical|vetting|dbs|background"
         r"|criminal record|id|badge|uniform|hi-vis|ppe|kit|starter|laptop|headset|equipment)(?:s|es)?(?!\w)")
 _WHAT = rf"(?<!\w){_FOR}(?:(?:,\s*|\s+and\s+|\s*&\s*|\s+)(?:[a-z+]+\s+)?(?<!\w){_FOR})*"
 _FEE = r"(?:fees?|charges?|costs?|deposits?)(?!\w)"
@@ -1112,7 +1112,7 @@ APPLICANT_PAYS = re.compile(
     # "course fee £1,250", "registration and medical fee of £295", "course costs £2,995"
     rf"{_WHAT}\s+(?:\w+\s+)?{_FEE}\s*(?:of|is|:|-|at|just|only|=)?\s*{_MONEY}"
     # "£35 administration charge", "a £45 registration, DBS and PPE fee"
-    rf"|{_MONEY}\s+{_ADJ}{_WHAT}\s+{_FEE}"
+    rf"|{_MONEY}\s+{_ADJ}{_WHAT}\s+(?:and\s+[a-z]+\s+)?{_FEE}"
     # "their own SIA course (£220)", "our assessment (£149)", "a background check (£35)"
     rf"|(?<!\w)(?:our|own|your|their|a)\s+(?:[a-z0-9+-]+\s+){{0,4}}?{_WHAT}[^.()]{{0,15}}\(\s*{_MONEY}\s*(?:\)|,|(?:course )?fee)"
     # "evaluation challenge (£99 fee)", "(£149 course fee, payable before your start date)"
@@ -1120,7 +1120,7 @@ APPLICANT_PAYS = re.compile(
     # "forklift licence in just 3 days for £399", "buy your starter kit for £49"
     rf"|{_WHAT}{_NOT_PAY}{{0,40}}?(?<!\w)for (?:just |only )?{_MONEY}"
     # "course fee payable in monthly instalments", "fee payable before your start date"
-    rf"|{_WHAT}\s+{_FEE}\s+(?:is |are )?payable"
+    rf"|{_WHAT}\s+(?:and\s+[a-z]+\s+)?{_FEE}\s+(?:is |are )?payable"
     # "candidates pay a one-off processing and admin fee", "you must pay £60 for your DBS",
     # "applicants must pay for a background check", "candidates cover the cost of their own SIA course"
     r"|(?<!\w)(?:you|you'll|candidates?|applicants?|trainees?|recruits?|new starters?|successful applicants?)"
@@ -1133,7 +1133,7 @@ APPLICANT_PAYS = re.compile(
     # A sentence that starts with an order to pay: "Pay a one-off £250 training fee", "Pay for your
     # own basic DBS", "Pay for our accelerated AAT and ACCA course", "Buy your starter kit"
     rf"|^(?:pay|buy|purchase)\s+(?:{_ADJ}(?:[a-z,-]+\s+){{0,4}}?{_MONEY}\s+(?:upfront|up front|(?:{_ADJ}{_WHAT}\s+)?{_FEE}"
-    rf"|(?:for|towards)\s+(?:your|a|an|the|our)\s+(?:[a-z0-9+-]+\s+){{0,3}}?{_WHAT})(?!\w)|{_ADJ}{_WHAT}\s+{_FEE}"
+    rf"|(?:for|towards)\s+(?:your|a|an|the|our)\s+(?:[a-z0-9+-]+\s+){{0,5}}?{_WHAT})(?!\w)|{_ADJ}{_WHAT}\s+{_FEE}"
     rf"|for\s+(?:your\s+own|our)\s+(?:[a-z0-9+-]+\s+){{0,5}}?{_WHAT}|your\s+(?:own\s+)?{_WHAT})"
     # "Enhanced DBS also required at your own cost", "uniform must be purchased (£25)"
     rf"|{_WHAT}[^.]{{0,40}}?(?:at|from) your own (?:cost|expense|pocket)"
@@ -1150,6 +1150,27 @@ APPLICANT_PAYS = re.compile(
     # Pay-to-train sold on credit: "our accredited online training programme (flexible payment plans available)"
     rf"|(?<!\w)our\s+(?:[a-z0-9+-]+\s+){{0,5}}?{_WHAT}[^.]{{0,60}}?"
     r"(?:payment plans?|finance(?: plans?| options?)?|instalments?)(?: are| is)? available")
+
+# A sum over £5,000 is often someone else's ("tuition fees of £9,250"), but
+# not when it is sold on credit or with a job promise: "the course costs
+# £5,495 with finance available". With a job promise, "learners" are the
+# reader too: "our course costs £395 and every learner gets a guaranteed job
+# interview with a local warehouse". The Disability Confident "guaranteed
+# interview scheme" is not a job promise.
+ON_CREDIT = re.compile(r"(?<!\w)(?:finance (?:available|options?|plans?)|payment plans?|instalments?|interest[- ]free"
+                       r"|spread the cost)(?!\w)|£\s?\d[\d,.]*\s*(?:a|per) month")
+JOB_PROMISE = re.compile(r"(?<!\w)(?:guarantee[ds]?|promised?) (?:you )?(?:a |an )?(?:(?:job|placement|employment)(?!\w)"
+                         r"|(?:job )?interview (?:with|at) )|(?<!\w)(?:job|placement|employment) guarantee")
+# A franchise is a business to buy, not a job: "Franchise fee £9,950".
+FRANCHISE = re.compile(r"(?<!\w)franchise (?:fee|investment|cost|price|package)s?\s*(?:of|is|:|-|=|from|just|only"
+                       r"|starts? (?:at|from))?\s*£\s?\d"
+                       r"|£\s?\d[\d,]*(?:\.\d\d)?k?\s+franchise (?:fee|investment|cost|price|package)")
+# A money mule: "receive payments from our clients into your own bank account
+# and forward them to our suppliers". This is a crime, whatever the pay.
+MULE_IN = re.compile(r"(?<!\w)(?:receiv|accept|tak|collect|handl|process)\w* (?:\w+ ){0,5}?"
+                     r"(?:payments?|money|funds|transfers?|deposits?) (?:\w+ ){0,5}?"
+                     r"(?:into|in|to|through|via) your (?:own |personal )(?:bank )?account")
+MULE_OUT = re.compile(r"(?<!\w)(?:forward|transfer|pass|send|mov|wir)\w* (?:them|it|the money|the funds|the payments)(?!\w)")
 
 # Commission only. "Commission-based" and "revenue share" count only beside
 # "self-employed", "paid per sale" or "no salary".
@@ -1232,12 +1253,20 @@ def _duty_fee(sentence, start):
 def harmful(title, desc):
     """True if the ad asks the job seeker for money or pays only commission."""
     sentences = _sentences(title, desc)
+    ad = " ".join(sentences)
+    sold = bool(JOB_PROMISE.search(ad))
     for s in sentences:
         for m in APPLICANT_PAYS.finditer(s):
             big = any(int(a.replace(",", "")) > 5000 for a in re.findall(r"£\s?(\d[\d,]*)", m.group()))
-            if not big and not _duty_fee(s, m.start()):
+            if big and not (sold or ON_CREDIT.search(s)):
+                continue
+            if not (_duty(s, m.start()) if sold else _duty_fee(s, m.start())):
                 return True
-    ad = " ".join(sentences)
+        for m in FRANCHISE.finditer(s):
+            if not _duty(s, m.start()):
+                return True
+    if MULE_IN.search(ad) and MULE_OUT.search(ad):
+        return True
     if REAL_PAY.search(ad) or OWN_TAKINGS.search(sentences[0] if sentences else ""):
         return False
     for s in sentences:

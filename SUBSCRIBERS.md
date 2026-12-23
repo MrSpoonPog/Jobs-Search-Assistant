@@ -378,11 +378,18 @@ These remove a job:
 
 - The ad asks the job seeker to pay: a fee, a course, a kit or a deposit
   ("Our course costs £1,950", "a £45 uniform fee is taken from your first
-  wage"). Or the pay is commission only, with no basic wage. Money that is
-  part of the job ("collect course fees from students"), that the employer
-  pays ("we pay your DBS fee") or honest self-employed rent (a barber's
-  chair) does not count. The rule prefers to miss a bad ad than to remove
-  a real one.
+  wage"). Or the pay is commission only, with no basic wage. A franchise
+  fee also counts, because a franchise is a business to buy, not a job.
+  Money that is part of the job ("collect course fees from students"), that
+  the employer pays ("we pay your DBS fee") or honest self-employed rent (a
+  barber's chair) does not count. A sum over £5,000 counts only when the
+  ad sells it on credit or with a job promise ("finance available",
+  "a guaranteed job interview with one of our partners"). The Disability
+  Confident "guaranteed interview scheme" is not a job promise. The rule
+  prefers to miss a bad ad than to remove a real one.
+- The ad asks the job seeker to take payments into their own bank account
+  and send them on ("receive payments from our clients into your own bank
+  account and forward them"). This is a money mule scam.
 - The title has a word that the person asked to leave out (see "Words to
   leave out" below).
 - The wanted job is not in the title or description.
