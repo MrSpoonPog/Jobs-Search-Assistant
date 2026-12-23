@@ -643,7 +643,7 @@ class Searcher:
             job = base.mk(title, clean(v.findtext("employer")) or "Unknown", v.findtext("url") or "",
                           town_name(places[0].split(",")[0]) if places else "", posted, "nhs", None,
                           v.findtext("description"))
-            job["salary_min"], job["salary_max"] = pay_range(v.findtext("salary"))
+            job["salary_min"], job["salary_max"] = nhs_pay(v.findtext("salary"))
             set_closing(job, ends)
             job["types"] = {NHS_TYPES[kind]} if kind in NHS_TYPES else set()
             job["remote"] = False
@@ -824,6 +824,26 @@ def pay_range(text):
     if (hourly and top > 60) or (not hourly and top < 5000):
         return None, None
     return low, top
+
+
+# NHS Jobs gives most bank and locum pay as pounds and pence with no unit.
+NHS_HOURLY = re.compile(r"\s*£\s?(\d{1,2}\.\d{2})(?:\s*(?:to|-|–)\s*£\s?(\d{1,2}\.\d{2}))?\s*")
+
+
+def nhs_pay(text):
+    """NHS Jobs pay. As pay_range, and also: pounds and pence from £5 to £60
+    with no unit and no other words ("£14.80", "£16.40 to £19.97") is an
+    hourly rate. Of 1,199 live NHS ads, 186 gave pay like this, from £12.21
+    (the lowest adult wage an hour) to £55.68 (a GP). A whole figure ("£17")
+    and any other words keep the pay unknown."""
+    low, top = pay_range(text)
+    if low is not None:
+        return low, top
+    m = NHS_HOURLY.fullmatch(str(text or ""))
+    if not m:
+        return None, None
+    nums = [float(x) for x in m.groups() if x]
+    return (min(nums), max(nums)) if all(5 <= x <= 60 for x in nums) else (None, None)
 
 
 def internal_only(title, desc):

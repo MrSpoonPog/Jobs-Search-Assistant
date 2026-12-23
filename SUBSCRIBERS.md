@@ -435,7 +435,12 @@ Salaries:
 - Adzuna guesses a salary for some ads that give none. I ignore a guessed
   salary: it does not show in the email, and it does not remove an ad.
 - NHS Jobs and Teaching Vacancies give the pay as text. I use a figure only
-  when it is clearly a year or an hour. I do not use a day, week, month or
+  when it is clearly a year or an hour. NHS Jobs gives most bank and locum
+  pay as pounds and pence with no unit ("£14.80", "£16.40 to £19.97"). I
+  read that as an hourly rate when each figure is from £5 to £60 and the
+  text has no other words. (Of 1,199 live NHS ads, 186 were like this, from
+  £12.21 to £55.68.) A whole figure with no unit, such as "£17", stays
+  unknown. I do not use a day, week, month or
   session rate, a full-time figure for a part-time job ("pro rata", "FTE"),
   or a figure with no unit that is less than £5,000.
 - Find an apprenticeship: I use only a set yearly wage. "Apprenticeship
