@@ -40,8 +40,9 @@ and mail from a Gmail address to strangers often goes to spam. A cheap
 
 **The data is never in this repo.** The repo is public, so its workflow logs
 are public too. Subscriber details stay in Supabase. In GitHub, the workflow log
-shows only a number and counts for each person, also in a dry run. It never
-shows an email address, the jobs a person wants, or the job titles found.
+shows only a number and counts for each person, and counts for the whole run
+(the `quality:` lines), also in a dry run. It never shows an email address,
+the jobs a person wants, or the job titles found.
 
 ---
 
@@ -270,7 +271,7 @@ It shows each address that it changed. If it shows no rows, check the address.
   a new opening. To find the same title and company, I ignore a legal ending
   ("Ltd", "plc"), "the", "UK" and "Group" in the company name. In the title,
   I ignore a work-mode or pay part ("(Remote)", "- £28k"), "URGENT",
-  "Immediate start" and a reference code. A town or other brackets stay, so
+  "Immediate start" and a reference code, and "&" is "and". A town or other brackets stay, so
   "Admin Assistant (Maternity Cover)" is another job.
 - **Changing settings:** they send the form again with the same email
   address. The new settings apply only after they open the new confirmation
@@ -334,6 +335,13 @@ and "sales" stay as they are. "jobs in the energy sector" searches for
 
 These remove a job:
 
+- The ad asks the job seeker to pay: a fee, a course, a kit or a deposit
+  ("Our course costs £1,950", "a £45 uniform fee is taken from your first
+  wage"). Or the pay is commission only, with no basic wage. Money that is
+  part of the job ("collect course fees from students"), that the employer
+  pays ("we pay your DBS fee") or honest self-employed rent (a barber's
+  chair) does not count. The rule prefers to miss a bad ad than to remove
+  a real one.
 - The wanted job is not in the title or description.
 - A senior title for someone who wants internship, entry level or junior.
 - A supervisor, team leader or shift leader title for someone who wants
@@ -377,6 +385,38 @@ Salaries:
   from 61 to 4,999 does not remove an ad, and it does not show in the email.
 - Adzuna guesses a salary for some ads that give none. I ignore a guessed
   salary: it does not show in the email, and it does not remove an ad.
+
+### The quality: lines in the log
+
+Just before the last line, each run prints 6 lines that start with
+`quality:`. They are counts for everyone together, never for one person.
+Compare them from day to day: a big change shows where to look.
+
+- `searches`: the different searches in this run. `shared`: searches
+  already made earlier in the run, so they cost no API calls.
+- `ads found`: every ad found, counted once for each person it was found
+  for. Then the ads left after each step: `new` (has a link, not sent to
+  that person before, not a second copy), `a fit`, `score 35+`
+  (`min_score`) and `up to 12 an email` (`max_jobs_per_email`).
+- `why not a fit`: how many ads each rule above removed. `no match`: the
+  wanted job is not in the title or description. `level`, `salary` and
+  `job type`: those rules. `not remote`: a remote result that does not say
+  remote. `office days`: a remote result that needs days in an office.
+  `asks for money`: an ad that asks the job seeker to pay, or pays
+  commission only.
+- `emails sent`: the job emails, the ads in them, and their lowest, middle
+  and highest score. A dry run says `to send (dry run)`.
+- `people`: everyone active. `checked`: searched, and their ads picked.
+  `check failed`: no job board answered, or an error (the reason is on a
+  line above). `not due`: not their day, or no job words. `not reached`:
+  the run stopped first.
+- `people with no job email for 14+ days`: people who confirmed 14 or
+  more days ago and got no job email in the last 14 days, this run
+  included. If it grows, their searches may be too narrow, or a rule
+  removes too much.
+
+If the counts go wrong, one line says `quality: no summary this time`. The
+emails and the rest of the run are not affected.
 
 ---
 

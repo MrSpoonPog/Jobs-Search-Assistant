@@ -32,6 +32,7 @@ import re
 import smtplib
 import sys
 import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -143,7 +144,7 @@ class DB:
         # People checked longest ago go first, so nobody waits for ever when
         # the API budget runs out.
         return self._all("subscribers?status=eq.active"
-                         "&select=id,email,prefs,manage_token,last_sent_at,last_checked_at"
+                         "&select=id,email,prefs,manage_token,last_sent_at,last_checked_at,confirmed_at"
                          "&order=last_checked_at.asc.nullsfirst,id.asc")
 
     def sent_keys(self, sub_id):
@@ -359,6 +360,7 @@ class Searcher:
         got an answer from at least one board, so a run where every board
         failed is not taken as "no new job ads"."""
         key = (norm(phrase), norm(where), radius, remote)
+        COUNTS["shared searches"] += key in self.cache
         if key not in self.cache:
             a = self._adzuna(phrase, where, radius, remote)
             r = self._reed(phrase, where, radius, remote)
@@ -481,6 +483,173 @@ def _hit(word, text):
     return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
 
 
+# Ads that cost the job seeker money or pay only commission: pay-to-train bait
+# ("our course costs £2,995, finance available"), a fee for the job ("a £45
+# registration fee is taken from your first wage"), a paid starter kit, and
+# commission-only selling. A hidden real ad is never seen, so every rule asks
+# for THE APPLICANT to pay, or for commission with no basic pay, and stays
+# quiet when the money is a duty ("collect course fees from students",
+# "pay the licence fees from the client account") or the employer pays ("we
+# pay your DBS", "no course fees", "training fee of £2,000 paid by us").
+# Honest chair or desk rent ("rent a chair for £150 a week") is not marked.
+
+# Things nobody should pay for to get a job.
+_FOR = (r"(?:course|training|programme|diploma|bootcamp|academy|certificate|certification|qualification"
+        r"|exam|licen[cs]e|registration|enrolment|enrollment|admin|administration|processing|application"
+        r"|placement|interview|assessment|evaluation|induction|compliance|medical|vetting|dbs|background"
+        r"|criminal record|id|badge|uniform|hi-vis|ppe|kit|starter|laptop|headset|equipment)(?:s|es)?(?!\w)")
+_WHAT = rf"(?<!\w){_FOR}(?:(?:,\s*|\s+and\s+|\s*&\s*|\s+)(?:[a-z+]+\s+)?(?<!\w){_FOR})*"
+_FEE = r"(?:fees?|charges?|costs?|deposits?)(?!\w)"
+_ADJ = r"(?:(?:a|an|one-off|one off|small|refundable|non-refundable|upfront|up-front|initial|nominal|single)\s+)*"
+# An amount that is not a wage: not "£25k", "£12 per hour", "£300 a day", "£24,000 basic".
+_MONEY = (r"£\s?\d[\d,]*(?:\.\d\d)?(?![\d,.]*\s*(?:k\b|\+|per |an? (?:hour|day|week|month|year)|p/?h\b|pa\b"
+          r"|pro rata|salary|basic|ote|(?:-|to)\s*£))")
+_NOT_PAY = r"(?:(?!\b(?:work|earn|earning|paid|pay|salary|wage|rate)\b)[^.£])"
+
+APPLICANT_PAYS = re.compile(
+    # "course fee £1,250", "registration and medical fee of £295", "course costs £2,995"
+    rf"{_WHAT}\s+(?:\w+\s+)?{_FEE}\s*(?:of|is|:|-|at|just|only|=)?\s*{_MONEY}"
+    # "£35 administration charge", "a £45 registration, DBS and PPE fee"
+    rf"|{_MONEY}\s+{_ADJ}{_WHAT}\s+{_FEE}"
+    # "their own SIA course (£220)", "our assessment (£149)", "a background check (£35)"
+    rf"|(?<!\w)(?:our|own|your|their|a)\s+(?:[a-z0-9+-]+\s+){{0,4}}?{_WHAT}[^.()]{{0,15}}\(\s*{_MONEY}\s*(?:\)|,|(?:course )?fee)"
+    # "evaluation challenge (£99 fee)", "(£149 course fee, payable before your start date)"
+    rf"|\(\s*{_MONEY}\s+(?:\w+\s+)?fee(?!\w)"
+    # "forklift licence in just 3 days for £399", "buy your starter kit for £49"
+    rf"|{_WHAT}{_NOT_PAY}{{0,40}}?(?<!\w)for (?:just |only )?{_MONEY}"
+    # "course fee payable in monthly instalments", "fee payable before your start date"
+    rf"|{_WHAT}\s+{_FEE}\s+(?:is |are )?payable"
+    # "candidates pay a one-off processing and admin fee", "you must pay £60 for your DBS",
+    # "applicants must pay for a background check", "candidates cover the cost of their own SIA course"
+    r"|(?<!\w)(?:you|you'll|candidates?|applicants?|trainees?|recruits?|new starters?|successful applicants?)"
+    r"\s+(?:will\s+|must\s+|need\s+to\s+|have\s+to\s+|are\s+(?:required|expected|asked)\s+to\s+"
+    r"|should\s+|are\s+responsible\s+for\s+)*"
+    r"(?:pay(?:ing)?|cover(?:ing)?\s+the\s+costs?\s+of|the\s+costs?\s+of|purchase|buy)\s+"
+    rf"(?:{_MONEY}|(?:a|an)\s+(?:[a-z,-]+\s+){{0,5}}?{_FEE}|(?:your|their)\s+(?:own\s+)?(?:[a-z]+\s+){{0,2}}?{_FEE}"
+    rf"|{_WHAT}\s+{_FEE}|for\s+(?:your|their|a|an|the)\s+(?:own\s+)?(?:[a-z]+\s+){{0,3}}?{_WHAT}"
+    rf"|(?:your|their)\s+own\s+(?:[a-z]+\s+){{0,3}}?{_WHAT})"
+    # A sentence that starts with an order to pay: "Pay a one-off £250 training fee", "Pay for your
+    # own basic DBS", "Pay for our accelerated AAT and ACCA course", "Buy your starter kit"
+    rf"|^(?:pay|buy|purchase)\s+(?:{_ADJ}(?:[a-z,-]+\s+){{0,4}}?{_MONEY}\s+(?:upfront|up front|(?:{_ADJ}{_WHAT}\s+)?{_FEE}"
+    rf"|(?:for|towards)\s+(?:your|a|an|the|our)\s+(?:[a-z0-9+-]+\s+){{0,3}}?{_WHAT})(?!\w)|{_ADJ}{_WHAT}\s+{_FEE}"
+    rf"|for\s+(?:your\s+own|our)\s+(?:[a-z0-9+-]+\s+){{0,5}}?{_WHAT}|your\s+(?:own\s+)?{_WHAT})"
+    # "Enhanced DBS also required at your own cost", "uniform must be purchased (£25)"
+    rf"|{_WHAT}[^.]{{0,40}}?(?:at|from) your own (?:cost|expense|pocket)"
+    rf"|{_WHAT}\s+(?:must|needs to|has to|will need to|should) be (?:purchased|bought|paid for)"
+    # "a £40 training charge is taken from your first wage"
+    rf"|(?:{_WHAT}|{_MONEY})[^.]{{0,60}}?(?:fee|charge|cost)[^.]{{0,40}}?(?:taken|deducted|recovered|withheld)"
+    r" (?:from|out of) your (?:first )?(?:wages?|pay|payslip|salary|payments?|earnings)"
+    # Paid starter kits and deposits: "starter kit just £149", "small starter pack investment",
+    # "small refundable deposit for your laptop", "minimum deposit of £200 required to start"
+    rf"|starter (?:kit|pack)s?[^.]{{0,20}}?(?:{_MONEY}|investment)"
+    rf"|(?<!\w)(?:small|initial|minimum|upfront|refundable)\s+(?:refundable\s+|initial\s+)?(?:{_MONEY}\s+)?(?:investment|deposit|top-up)"
+    r"[^.]{0,40}?(?:required|needed|to start|to unlock|to open your|for your)"
+    r"|top-up required"
+    # Pay-to-train sold on credit: "our accredited online training programme (flexible payment plans available)"
+    rf"|(?<!\w)our\s+(?:[a-z0-9+-]+\s+){{0,5}}?{_WHAT}[^.]{{0,60}}?"
+    r"(?:payment plans?|finance(?: plans?| options?)?|instalments?)(?: are| is)? available")
+
+# Commission only. "Commission-based" and "revenue share" count only beside
+# "self-employed", "paid per sale" or "no salary".
+COMMISSION_ONLY = re.compile(r"(?<!\w)(?:commission[- ]only|(?:purely|entirely|solely|only|100%) (?:on )?commission)(?!\w)")
+COMMISSION_SOFT = re.compile(r"(?<!\w)(?:commission[- ]based|revenue share|paid per (?:sale|sign-up|signup|donor|deal|policy))(?!\w)")
+NO_SALARY = re.compile(r"(?<!\w)(?:self[- ]employed|no (?:fixed |basic |base )?(?:salary|wage)|no basic(?: pay)?(?=[,.;]|$| pay)"
+                       r"|no base pay|without (?:a )?(?:basic )?salary)")
+NOT_BEFORE = re.compile(r"(?<!\w)(?:not|never|no|unlike|isn't|aren't|nor|rather than|instead of|forget|tired of|avoid)"
+                        r"\s+(?:(?:a|an|the|just|purely|simply|strictly|another|typical|those|other|your)\s+){0,2}$")
+# Self-employed service work keeps a share of its own takings ("50% commission
+# on services"): honest, like chair rent, so the commission rules leave it alone.
+OWN_TAKINGS = re.compile(r"(?<!\w)(?:hair\w*|barbers?|stylists?|salon|beauty|nails?|lash\w*|brows?|tattoo\w*|massage"
+                         r"|therapists?|tutors?|instructors?|personal trainers?|photographers?|make-?up)(?!\w)")
+# A real wage anywhere in the ad: then "commission-only" is a contrast, not the pay.
+REAL_PAY = re.compile(
+    r"(?<!no )(?<!without )(?<!without a )(?<!\w)(?:basic|base)(?: salary| pay| wage)?(?: of)?:?\s*£"
+    r"|£\s?\d[\d,.]*k?\s*(?:basic|base)(?!\w)"
+    r"|(?<!no )(?<!without )(?<!without a )(?<!\w)(?:basic|base) (?:salary|pay|wage)(?!\w)"
+    r"|(?<!\w)salary(?: of)?:? (?:of )?£|£\s?\d[\d,.]*k?\s*(?:salary|per annum|a year|pa)(?!\w)|(?<!\w)salaried"
+    r"|(?<!self-)(?<!self )(?<!\w)employed (?:role|position|post|job|contract)"
+    r"|£\s?\d[\d.]*\s*(?:per|an|/)\s*(?:hour|hr)(?!\w)|(?<!\w)guaranteed (?:wage|salary|hourly)"
+    r"|(?:on top of|plus|\+) (?:your |a |the )?(?:basic|base)(?!\w)|(?<!no )(?<!\w)(?:basic|base) (?:plus|\+|and) (?:uncapped )?commission")
+
+# The money is the employer's, or it is not asked for at all.
+EMPLOYER_PAYS = re.compile(
+    r"(?<!\w)(?:we(?:'ll| will)? (?:pay|cover|fund|refund|reimburse|meet|sponsor)"
+    r"|(?:paid|covered|funded|met|reimbursed|refunded|sponsored|waived)(?: in full)?(?: for)? by"
+    r"|(?:fully|100%) (?:paid|funded|covered|reimbursed)|(?:company|employer|school|trust|firm) (?:pays|covers|funds)"
+    r"|free|at no cost|no cost|no charge|worth|allowance|budget|levy|benefits?|bonus(?:es)?|provided|supplied"
+    r"|reimbursed|refunded|repaid|paid back|waived|discount\w*|reduced|subsidi[sz]ed"
+    r"|value|included|complimentary|gift|given|welcome pack"
+    r"|(?:fees?|costs?|charges?) (?:is |are |will be )?(?:fully |all |in full )?(?:paid|covered|funded|met)"
+    r"|no (?:\w+ ){0,2}fees?|nothing to pay|without (?:any )?(?:fees?|costs?|charges?)"
+    r"|(?:not|never|don't|do not|won't|will not|doesn't|does not) (?:\w+ ){0,2}(?:pay|charge))(?!\w)")
+# The money is part of the job: "collect course fees from students", "pay the
+# licence fees from the client account", "explain finance options to customers".
+DUTY_VERB = re.compile(
+    r"(?<!\w)(?:collect|collecting|process|processes|chase|chasing|manage|managing|track|tracking|record|recording"
+    r"|issue|issuing|invoice|invoicing|reconcile|reconciling|allocate|allocating|calculate|calculating|explain|explaining"
+    r"|advise|advising|negotiate|negotiating|agree|agreeing|set up|setting up|handle|handling|take|taking|raise|raising"
+    r"|post|posting|bill|billing|monitor|monitoring|validate|validating|administer|arrange|arranging|promote|promoting"
+    r"|sell|selling|sign up|help|helping|support|supporting|enrol|enrolling|book|booking|recharge|apply|applying"
+    r"|recruit|recruiting|coach|coaching|lead|leading|pay supplier|check that)(?!\w)")
+# Other people whose money it is: "fees from students", "deposits from tenants".
+_PEOPLE = (r"customers?|clients?|students?|members?|parents?|learners?|tenants?|landlords?|buyers?|vendors?"
+           r"|residents?|patients?|delegates?|guests?|players?|leaseholders?|suppliers?|families|couples|supporters?"
+           r"|businesses|companies|organisations|schools|pupils|publishers|users|visitors|lenders|insurers|creditors"
+           r"|the public")
+THIRD_PARTY = rf"(?:{_PEOPLE}|agents|drivers|candidates|applicants)(?!\w)"
+THIRD = re.compile(rf"(?<!\w){THIRD_PARTY}")
+# Fee rules only: anyone else in the same sentence ("tuition fees (£9,250) for
+# prospective students", "£50 registration fee for runners"), or a cost of
+# daily life, not of the job ("accommodation costs £50 a week, deducted from your wages").
+OTHERS = re.compile(
+    rf"(?<!\w)(?:{_PEOPLE}|sponsors?|participants?|runners?|entrants?|attendees?|riders?|athletes?|competitors?"
+    r"|volunteers?|accommodation|housing|rent|parking|permits?|meals?|food|lunch|canteen|childcare|gym"
+    r"|membership|travel|fuel|season tickets?)(?!\w)")
+FOR_THIRD = re.compile(rf"(?<!\w)(?:from|to|with|by|of) (?:our |the |their |your |new |prospective |international |adult )?"
+                       rf"(?:\w+ )?{THIRD_PARTY}|on behalf of|client account|clients'")
+
+
+def _sentences(title, desc):
+    text = norm(f"{title}. {desc}").replace("\u2019", "'").replace("\u2013", "-").replace("\u2014", "-")
+    return [s.strip(" -|") for s in re.split(r"(?<=[.!?;])\s+|\s+[-|]\s+|\s*\u2022\s*", text) if s.strip(" -|")]
+
+
+def _duty(sentence, start):
+    """The money in this sentence belongs to someone else, or is the employer's."""
+    return bool(EMPLOYER_PAYS.search(sentence)
+                or FOR_THIRD.search(sentence)
+                or DUTY_VERB.search(sentence[max(0, start - 25):start])
+                or (DUTY_VERB.search(sentence) and THIRD.search(sentence)))
+
+
+def _duty_fee(sentence, start):
+    """As _duty, and also when someone else or a cost of daily life is in the sentence."""
+    return _duty(sentence, start) or bool(OTHERS.search(sentence))
+
+
+def harmful(title, desc):
+    """True if the ad asks the job seeker for money or pays only commission."""
+    sentences = _sentences(title, desc)
+    for s in sentences:
+        for m in APPLICANT_PAYS.finditer(s):
+            big = any(int(a.replace(",", "")) > 5000 for a in re.findall(r"£\s?(\d[\d,]*)", m.group()))
+            if not big and not _duty_fee(s, m.start()):
+                return True
+    ad = " ".join(sentences)
+    if REAL_PAY.search(ad) or OWN_TAKINGS.search(sentences[0] if sentences else ""):
+        return False
+    for s in sentences:
+        for m in COMMISSION_ONLY.finditer(s):
+            if not (NOT_BEFORE.search(s[:m.start()]) or _duty(s, m.start())):
+                return True
+    if NO_SALARY.search(ad):
+        for s in sentences:
+            for m in COMMISSION_SOFT.finditer(s):
+                if not (NOT_BEFORE.search(s[:m.start()]) or _duty(s, m.start())):
+                    return True
+    return False
+
+
 # A job from the remote search that needs days in an office: "Hybrid: 3 days a
 # week in our Leeds office", "office based", "monthly office days". Not for
 # someone who asked for remote work only, and not when the office is outside
@@ -510,10 +679,13 @@ def in_place(job, prefs):
 
 
 def score(job, prefs):
-    """Return (points, reasons) or (None, None) if the job is not a fit."""
+    """Return (points, reasons), or (None, why not) if the job is not a fit.
+    "why not" is a fixed word, counted in the quality: lines of the log."""
     title = norm(job["title"])
     desc = norm(job["desc"])
     why, pts = [], 0
+    if harmful(title, desc):
+        return None, "asks for money"
 
     # 1. Title fit - the big one.
     best = 0
@@ -531,7 +703,7 @@ def score(job, prefs):
         elif all(_hit(w, desc) for w in words):
             best = max(best, 12)
     if not best:
-        return None, None
+        return None, "no match"
     pts += best
     why.append({45: "title match", 28: "close title match", 12: "match in the text"}[best])
 
@@ -554,12 +726,12 @@ def score(job, prefs):
         soft and re.search(rf"(?<!\w)(?:{soft_alt})(?!\w).*(?<!\w){SCHEME}", rank))
     senior_title = base.word_hit(hard, rank) or (base.word_hit(soft, rank) and not entry_title)
     if level in ("intern", "entry", "junior") and senior_title:
-        return None, None
+        return None, "level"
     if (level in ("intern", "entry") and not entry_title
             and base.word_hit([w for w in SUPERVISOR if not base.word_hit([w], asked)], rank)):
-        return None, None
+        return None, "level"
     if level == "intern" and not base.word_hit(LEVEL_WORDS["intern"], title):
-        return None, None
+        return None, "level"
     if level in ("mid", "senior"):
         # No graduate, trainee, apprentice, junior or intern jobs. "Graduate
         # Recruitment Manager" hires graduates, so it is not one.
@@ -567,9 +739,9 @@ def score(job, prefs):
                      r"|coach|tutor|trainer|assessor|mentor)(?!\w)", " ", rank)
         if (base.word_hit([w for w in ENTRY_MARK if not base.word_hit([w], asked)], own)
                 or re.search(rf"(?<!\w){SCHEME}", own)):
-            return None, None
+            return None, "level"
         if level == "mid" and base.word_hit([w for w in TOP if not base.word_hit([w], asked)], rank):
-            return None, None
+            return None, "level"
     # "senior" only for a senior title: not for "Staff Nurse" or "Trainee Manager".
     if level == "senior" and senior_title or level not in ("any", "senior") and base.word_hit(LEVEL_WORDS[level], title):
         pts += 18
@@ -590,7 +762,7 @@ def score(job, prefs):
     yearly = top * 1950 if hourly else top
     if prefs["min_salary"] and yearly >= 5000:
         if yearly < prefs["min_salary"]:
-            return None, None
+            return None, "salary"
         pts += 8
     if top >= 5000:
         why.append(f"£{int(low):,}" + (f"-£{int(top):,}" if top > low else ""))
@@ -604,7 +776,7 @@ def score(job, prefs):
     for group in TYPE_GROUPS:
         w, h = want & group, have & group
         if w and h and not (w & h):
-            return None, None
+            return None, "job type"
     if want & have:
         pts += 5
 
@@ -629,12 +801,12 @@ def score(job, prefs):
     # 7. Where.
     if job.get("remote"):
         if not re.search(r"remote|home based|work from home|wfh", f"{title} {desc} {norm(job['location'])}"):
-            return None, None
+            return None, "not remote"
         if needs_office(title, desc):
             # An office job that only the remote search found: fine if the
             # office is in their place (or they said anywhere in the UK).
             if prefs.get("remote_only") or (prefs["location"] and not in_place(job, prefs)):
-                return None, None
+                return None, "office days"
             pts += 10
         else:
             why.append("remote")
@@ -663,15 +835,16 @@ MODE_WORDS = {"remote", "fully", "uk", "hybrid", "home", "based", "wfh", "first"
 
 
 def _role_title(title):
+    title = norm(title).replace("&", " and ")      # "Health & Social Care" is "Health and Social Care"
     keep = []
-    for seg in re.split(r"[-\u2013\u2014|()\[\],/]", TITLE_NOISE.sub(" ", norm(title))):
+    for seg in re.split(r"[-\u2013\u2014|()\[\],/]", TITLE_NOISE.sub(" ", title)):
         words = re.findall(r"[a-z0-9+#]+", seg)
         if "£" in seg or (words and set(words) <= MODE_WORDS):
             continue
         keep.append(seg)
     # A title of work-mode words only ("Home Based") stays whole: else every
     # such job from one company would look like the same job.
-    return " ".join(keep) if re.search(r"[a-z0-9]", " ".join(keep)) else norm(title)
+    return " ".join(keep) if re.search(r"[a-z0-9]", " ".join(keep)) else title
 
 
 def same_role_key(job):
@@ -712,6 +885,7 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
         when = parse_date(already[k]) if already[k] else None
         return when is None or when >= cutoff
 
+    COUNTS["ads found"] += len(found)
     ranked, seen = [], set()
     for job in found:
         if not job.get("url"):
@@ -723,12 +897,15 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
         if (key in already or place in already or recent(dup) or dup in seen
                 or recent(old) or f"p:{old}@{town(job)}" in already):
             continue
+        COUNTS["ads new"] += 1
         pts, why = score(job, prefs)
         if pts is None or pts < min_score:
+            COUNTS[f"not a fit: {why}" if pts is None else "ads low score"] += 1
             continue
         seen.add(dup)
         ranked.append({**job, "score": pts, "why": why, "key": key, "dup": dup, "place": place})
     ranked.sort(key=lambda j: (j["score"], j.get("posted") or ""), reverse=True)
+    COUNTS["ads picked"] += min(len(ranked), limit)
     return ranked[:limit]
 
 
@@ -1008,10 +1185,43 @@ def safe(e):
     return re.sub(r"[^\s@\"<>]+@[^\s@\"'<>]+", "<email>", str(e))[:120]
 
 
+# Counts for the "quality:" lines at the end of the run log.
+COUNTS = Counter()
+EMAILED = {}                 # person id -> the scores of the ads in their email
+
+
+def quality(subs, searcher, st, dry_run):
+    """Print the run's quality: lines. The log is public: numbers and fixed
+    words only, never an address, a name, a job word, a place or ad text.
+    SUBSCRIBERS.md says what each line means."""
+    c = COUNTS
+    print(f"  quality: searches {len(searcher.cache)}, shared {c['shared searches']}")
+    why = {k.removeprefix("not a fit: "): n for k, n in c.most_common() if k.startswith("not a fit: ")}
+    fit = c["ads new"] - sum(why.values())
+    print(f"  quality: ads found {c['ads found']}, left after each step: new {c['ads new']}, a fit {fit}, "
+          f"score {int(st['min_score'])}+ {fit - c['ads low score']}, "
+          f"up to {int(st['max_jobs_per_email'])} an email {c['ads picked']}")
+    print("  quality: why not a fit: " + (", ".join(f"{k} {n}" for k, n in why.items()) or "none"))
+    scores = sorted(n for v in EMAILED.values() for n in v)
+    print(f"  quality: emails {'to send (dry run)' if dry_run else 'sent'} {len(EMAILED)}, ads in them {len(scores)}"
+          + (f", scores lowest {scores[0]}, middle {scores[len(scores) // 2]}, highest {scores[-1]}" if scores else ""))
+    checked, not_due, reached = c["people checked"], c["people not due"], c["people reached"]
+    print(f"  quality: people {len(subs)}: checked {checked}, check failed {reached - checked - not_due}, "
+          f"not due {not_due}, not reached {len(subs) - reached}")
+    # Only people who confirmed 14 or more days ago can go 14 days without one.
+    cut = NOW - timedelta(days=14)
+    quiet = sum(1 for x in subs if x.get("id") not in EMAILED
+                and (parse_date(x.get("confirmed_at")) or NOW) <= cut
+                and (parse_date(x.get("last_sent_at")) or cut) <= cut)
+    print(f"  quality: people with no job email for 14+ days: {quiet}")
+
+
 def run_one(sub, db, searcher, st, args, who):
     """Check one subscriber. Returns sent, nothing, failed or skip."""
+    COUNTS["people reached"] += 1
     prefs = clean_prefs(sub.get("prefs"))
     if not prefs["wants"] or not (args.force or is_due(sub, prefs)):
+        COUNTS["people not due"] += 1
         return "skip"
 
     searcher.answered = 0
@@ -1025,6 +1235,7 @@ def run_one(sub, db, searcher, st, args, who):
     # max_days_old: hold title+company a week longer than that.
     jobs = pick_jobs(found, prefs, already, int(st["max_jobs_per_email"]), int(st["min_score"]),
                      repost_days=int(st["max_days_old"]) + 7)
+    COUNTS["people checked"] += 1
     print(f"  {who:<5} {len(found):>4} found, {len(jobs):>2} to send")
 
     if args.dry_run:
@@ -1033,6 +1244,8 @@ def run_one(sub, db, searcher, st, args, who):
         if not os.getenv("GITHUB_ACTIONS"):
             for j in jobs[:5]:
                 print(f"           {j['score']:>3}  {j['company'][:22]:<24} {j['title'][:50]}")
+        if jobs:
+            EMAILED[sub["id"]] = [j["score"] for j in jobs]
         return "nothing" if not jobs else "skip"
 
     # Also tells us if the person unsubscribed while we searched.
@@ -1063,6 +1276,7 @@ def run_one(sub, db, searcher, st, args, who):
         db.record_sent(sub["id"], sorted({k for j in jobs for k in (j["key"], j["dup"], j["place"])}))
     except Exception as e:                                       # noqa: BLE001
         print(f"  ! sent to {who}, but could not save the history: {safe(e)}")
+    EMAILED[sub["id"]] = [j["score"] for j in jobs]
     return "sent"
 
 
@@ -1095,6 +1309,8 @@ def main():
 
     searcher = Searcher(int(st["max_calls_per_source"]), int(st["max_days_old"]))
     sent = skipped = failed = 0
+    COUNTS.clear()                           # a test can run main() twice
+    EMAILED.clear()
 
     for i, sub in enumerate(subs, 1):
         # The repo is public, so its run logs are too: print a number, never
@@ -1124,6 +1340,10 @@ def main():
         skipped += result == "nothing"
         failed += result == "failed"
 
+    try:
+        quality(subs, searcher, st, args.dry_run)
+    except Exception as e:                                       # noqa: BLE001
+        print(f"  quality: no summary this time ({type(e).__name__})")   # counts never stop the run
     print(f"  sent {sent}, nothing new for {skipped}, failed {failed}, "
           f"API calls adzuna={searcher.calls['adzuna']} reed={searcher.calls['reed']}")
 
