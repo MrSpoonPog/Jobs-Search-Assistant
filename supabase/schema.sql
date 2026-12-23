@@ -211,8 +211,9 @@ declare
 begin
   -- Tables, not divs, for the width and the button: Outlook for Windows
   -- ignores max-width, and padding on a link. %7$s is the inbox preview text.
-  -- "light only" stops the Gmail apps' dark mode from changing the colours
-  -- (white text on the light green button). They ignore "dark".
+  -- "light only" stops the Gmail apps' dark mode from changing the colours.
+  -- They ignore "dark". Same colours as docs/style.css: neutral type on a dark
+  -- grey with a faint green tint; green only for the line, brand and button.
   v_html := format($html$
 <!doctype html>
 <html lang="en-GB" dir="ltr"><head><meta charset="utf-8">
@@ -221,19 +222,19 @@ begin
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
 <style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font:inherit!important}</style>
 <title>%1$s</title></head>
-<body style="margin:0;padding:0;background:#1a2023">
+<body style="margin:0;padding:0;background:#121815">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%7$s%8$s</div>
-<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1a2023" lang="en-GB" dir="ltr"><tr><td style="padding:32px 18px">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#121815" lang="en-GB" dir="ltr"><tr><td style="padding:32px 18px">
 <!--[if mso]><table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
   <div style="max-width:560px;margin:0 auto">
-    <div style="font:700 13px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#6a8f74">%1$s</div>
-    <h1 style="font:800 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6bbf7a;margin:14px 0 10px">%2$s</h1>
-    <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#a9d9b5;margin:0 0 26px">%3$s</p>
+    <div style="font:700 13px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#7fc49a;border-top:3px solid #2f7350;padding-top:14px">%1$s</div>
+    <h1 style="font:800 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#eef2ef;margin:14px 0 10px">%2$s</h1>
+    <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#d5ddd8;margin:0 0 26px">%3$s</p>
     <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td bgcolor="#6bbf7a" style="border-radius:6px;border-bottom:4px solid #2e7d32;mso-padding-alt:15px 16px">
-        <a href="%4$s" style="display:inline-block;padding:15px 16px;color:#121a16;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
+      <td bgcolor="#2f7350" style="border-radius:6px;border-bottom:4px solid #1c4a33;mso-padding-alt:15px 16px">
+        <a href="%4$s" style="display:inline-block;padding:15px 16px;color:#f4f7f5;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
       </td></tr></table>
-    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#6a8f74;margin:32px 0 0">%6$s</p>
+    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#97a59d;margin:32px 0 0">%6$s</p>
   </div>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
@@ -315,6 +316,7 @@ begin
      or length(p_prefs ->> 'first_name') > 40
      or length(p_prefs ->> 'wants') > 200
      or length(p_prefs ->> 'skills') > 200
+     or length(p_prefs ->> 'exclude') > 160      -- words to leave out (optional)
      or length(p_prefs ->> 'location') > 60 then
     return jsonb_build_object('ok', false, 'error', 'invalid_prefs');
   end if;

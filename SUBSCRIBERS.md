@@ -371,6 +371,8 @@ These remove a job:
   pays ("we pay your DBS fee") or honest self-employed rent (a barber's
   chair) does not count. The rule prefers to miss a bad ad than to remove
   a real one.
+- The title has a word that the person asked to leave out (see "Words to
+  leave out" below).
 - The wanted job is not in the title or description.
 - A senior title for someone who wants internship, entry level or junior.
 - A supervisor, team leader or shift leader title for someone who wants
@@ -433,6 +435,29 @@ Salaries:
 - Find an apprenticeship: I use only a set yearly wage. "Apprenticeship
   minimum wage" and "competitive salary" have no figure.
 
+Words to leave out (optional, "Leave out job ads with these words" on the
+form):
+
+- A person can type up to 5 words or phrases, with commas, such as "sales,
+  agency, night shifts". Each one needs 2 to 30 characters, with a letter or
+  a number. Capital letters do not matter.
+- Only the job title counts. The description does not count, because ad
+  text often says "no sales experience needed", "no nights" or "work with
+  our senior developers", in ads that the person wants.
+- Only whole words count, so "sales" does not leave out "Salesperson" or
+  "Telesales". A space and "-" are the same.
+- The last word can also be a plural: "agency" also leaves out "Agencies".
+  A plural that they type also finds the singular, so "night shifts" leaves
+  out "Night Shift" and "Night-Shift". As for wanted jobs, "sales",
+  "business" and "physics" stay as they are.
+- A word that is also in a job they want is ignored. For example, "sales"
+  is ignored for someone who wants "sales assistant". If it was not ignored,
+  most of their job ads would be left out.
+- The job boards never get these words. The searches do not change, so
+  people who search for the same thing still share one search.
+- To change the words, the person sends the form again, as for any other
+  setting.
+
 ### The quality: lines in the log
 
 Just before the last line, each run prints 6 lines that start with
@@ -450,7 +475,8 @@ Compare them from day to day: a big change shows where to look.
   `job type`: those rules. `not remote`: a remote result that does not say
   remote. `office days`: a remote result that needs days in an office.
   `asks for money`: an ad that asks the job seeker to pay, or pays
-  commission only.
+  commission only. `left out`: an ad with a word in its title that the
+  person asked to leave out.
 - `emails sent`: the job emails, the ads in them, and their lowest, middle
   and highest score. A dry run says `to send (dry run)`.
 - `people`: everyone active. `checked`: searched, and their ads picked.
@@ -569,7 +595,7 @@ You collect personal data, so:
 | `docs/confirm.html` | Page the confirmation link opens |
 | `docs/unsubscribe.html` | Page the unsubscribe link opens |
 | `docs/privacy.html` | Privacy notice |
-| `docs/style.css` | The theme: Teal Slate background, Forest Green type. All colours are at the top |
+| `docs/style.css` | The theme: neutral text on a dark grey with a faint green tint. Green is only for links, buttons and the brand mark. All colours are at the top |
 | `docs/fonts/` | Source Sans 3 and JetBrains Mono, hosted here |
 | `docs/config.js` | Public settings for the pages |
 | `docs/app.js` | Shared page code: fills in the settings and calls the database |

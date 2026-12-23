@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Low Noise - job ads that fit you, by email</title>
   <meta name="description" content="Tell me what job you want and where. On the days you choose, I email you only the new job ads that fit, from Reed, Adzuna, NHS Jobs and GOV.UK job services. It is free, it has no advertising, and I never sell your email.">
-  <meta name="theme-color" content="#1a2023">
+  <meta name="theme-color" content="#121815">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
@@ -90,6 +90,11 @@
               <div class="field">
                 <label for="skills">Skills or tools <span class="hint">(job ads that mention them go higher in the list)</span></label>
                 <input id="skills" name="skills" type="text" maxlength="200" placeholder="Excel, Python, SQL">
+              </div>
+              <!-- 160: 5 words of up to 30 characters, with ", " between them -->
+              <div class="field">
+                <label for="exclude">Leave out job ads with these words <span class="hint">(up to 5, with commas; I check only the job title)</span></label>
+                <input id="exclude" name="exclude" type="text" maxlength="160" placeholder="sales, agency, night shifts">
               </div>
               <div class="field">
                 <label for="min_salary">Lowest salary, per year</label>
@@ -219,6 +224,9 @@
     function showError(msg, field) {
       clearError();
       if (field) {
+        // "Make it more precise" can be folded away, with the field inside it.
+        const fold = field.closest("details");
+        if (fold) fold.open = true;
         field.after(err);
         field.setAttribute("aria-invalid", "true");
         field.setAttribute("aria-describedby", "error");
@@ -228,7 +236,9 @@
       err.textContent = msg;
       err.classList.add("show");
       if (field) field.focus();
-      else err.scrollIntoView({ block: "nearest" });   // a server error below the screen
+      // A server error below the screen, or a field that the browser shows
+      // at the bottom of the screen after "Make it more precise" opens.
+      err.scrollIntoView({ block: "nearest" });
     }
 
     function clearError() {
@@ -259,6 +269,15 @@
       if (f.wants.value.split(/[,;\/\n]| or /).filter((w) => w.trim().length > 1).length > 3) {
         return showError("Enter 3 jobs or fewer. Then try again.", f.wants);
       }
+      // The same split and limits as subscribers.py: 5 words, 30 characters each.
+      const leaveOut = f.exclude.value.split(/[,;\n]/).map((w) => w.trim().replace(/\s+/g, " "))
+        .filter((w) => w.length > 1);
+      if (leaveOut.length > 5) {
+        return showError("Enter no more than 5 words or phrases. Then try again.", f.exclude);
+      }
+      if (leaveOut.some((w) => w.length > 30)) {
+        return showError("Use 30 characters or fewer for each word or phrase. Then try again.", f.exclude);
+      }
 
       // A text field, not type=number: the mouse wheel cannot change it by accident.
       // The first number counts: "about 25k", "£25,000", "25-30k". "25k" and "25" mean £25,000 a year.
@@ -272,6 +291,7 @@
         situation: f.situation.value,
         level: form.querySelector("input[name=level]:checked").value,
         skills: f.skills.value.trim().slice(0, 200),
+        exclude: f.exclude.value.trim().slice(0, 160),
         wants: f.wants.value.trim().slice(0, 200),
         job_types: [...form.querySelectorAll("input[name=job_types]:checked")].map((x) => x.value),
         min_salary: Number.isFinite(salary) && salary > 0 ? salary : null,

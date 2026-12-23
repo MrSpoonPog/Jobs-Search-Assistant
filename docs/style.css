@@ -1,12 +1,15 @@
-/* Background and surfaces: Teal Slate. Type and accents: Forest Green rice.
-   Every colour below is copied from those two handovers. Do not add new ones.
+/* Subtle dark green: neutral off-white and grey type on a dark grey with a
+   faint green tint. Green is only an accent: links, buttons, the brand mark
+   and keyboard focus. Headings and body text are never green, so the
+   information comes first (as in the best text-first newsletters).
 
    Rules that keep it usable (NN/g, WCAG):
    - Only buttons are filled, and they have a raised edge that moves when pressed.
    - Links are always underlined.
    - Choices look like tick boxes or radio dots, never like buttons.
    - Information that does nothing gets no box, border or button shape.
-   - Text colours keep at least 4.5:1 contrast on the page background. */
+   - Text colours keep at least 4.5:1 contrast on the page background.
+     Body text and headings keep at least 7:1 (WCAG AAA). */
 
 /* Arial, changed to the size of Source Sans 3, so the text does not jump
    when the web font arrives. */
@@ -34,28 +37,29 @@
 }
 
 :root {
-  /* background (Teal Slate) */
-  --bg:        #1a2023;   /* page */
-  --surface:   #222b2f;   /* the sample email frame */
-  --well:      #121a16;   /* inside of inputs: darker, so fields look hollow */
+  /* background: dark grey with a faint green tint, not pure black */
+  --bg:        #121815;   /* page */
+  --surface:   #19211d;   /* the sample email frame */
+  --well:      #0b100d;   /* inside of inputs: darker, so fields look hollow */
 
-  /* type (Forest Green rice) */
-  --head:      #6bbf7a;   /* headings: THE forest green, 7.3:1 */
-  --text:      #a9d9b5;   /* body text: soft green, 10.4:1 */
-  --strong:    #c4f2d0;   /* labels, bold words, typed text: 13.3:1 */
-  --muted:     #6a8f74;   /* hints, meta: 4.55:1 (only on --bg) */
-  --link:      #89f6c4;   /* links: mint, always underlined */
-  --rule:      #3f5446;   /* dividers (decoration only) */
+  /* type: neutral, so the information comes first */
+  --head:      #eef2ef;   /* headings: off-white, not pure white, 15.9:1 */
+  --text:      #d5ddd8;   /* body text: 13.0:1 */
+  --strong:    #eef2ef;   /* labels, bold words, typed text: 15.9:1 */
+  --muted:     #97a59d;   /* hints, meta: 7.0:1 */
+  --rule:      #2b3630;   /* dividers (decoration only) */
 
-  /* actions */
-  --btn:       #6bbf7a;   /* button fill */
-  --btn-ink:   #121a16;   /* text on buttons, 7.9:1 */
-  --btn-edge:  #2e7d32;   /* the raised edge under a button */
-  --focus:     #cddc39;   /* lime: keyboard focus only */
+  /* the green accent, used sparingly */
+  --link:      #9fd3b2;   /* links: soft green, always underlined, 10.7:1 */
+  --accent:    #7fc49a;   /* brand mark: 8.8:1 */
+  --btn:       #2f7350;   /* button fill: dark green */
+  --btn-ink:   #f4f7f5;   /* text on buttons, 5.3:1 */
+  --btn-edge:  #1c4a33;   /* the raised edge under a button */
+  --focus:     #a8e6bf;   /* keyboard focus only, 12.6:1 */
 
   /* status */
-  --warn:      #eecc47;
-  --error:     #e06c75;
+  --warn:      #e8c547;
+  --error:     #f08a8a;
 
   --read: "Source Sans 3", "Source Sans 3 fallback", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
@@ -114,7 +118,7 @@ section { padding: 48px 0; border-top: 1px solid var(--rule); }
   overflow: hidden; transform: rotate(-32deg);
 }
 .pill::before, .pill::after { content: ""; flex: 1; }
-.pill::before { background: var(--head); }
+.pill::before { background: var(--accent); }
 .pill::after  { background: var(--btn-edge); }
 
 .top nav { display: flex; gap: 20px; font-size: 1rem; }

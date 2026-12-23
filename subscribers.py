@@ -323,6 +323,18 @@ def clean_prefs(p):
     wants = [want_core(w, place) for w in re.split(r"[,;/\n]| or ", text("wants", 200))]
     wants = [w for w in wants if len(w) > 1][:3]
     skills = [s.strip() for s in re.split(r"[,;\n]", text("skills", 200)) if len(s.strip()) > 1][:10]
+    # Words to leave out: up to 5, each 2 to 30 characters with a letter or a
+    # number ("-" alone would find every "Driver - Leeds"). A word that is
+    # also in a wanted job is ignored: "sales" with "sales assistant" would
+    # leave out every ad, and the person would get nothing and not know why.
+    raw = p.get("exclude")
+    exclude = []
+    for t in re.split(r"[,;\n]", raw if isinstance(raw, str) else ""):
+        t = norm(t).strip()
+        if 1 < len(t) <= 30 and re.search(r"[a-z0-9]", t) and t not in exclude:
+            exclude.append(t)
+    exclude = [t for t in exclude[:5]
+               if not any(re.search(left_out_rx(t), norm(w)) for w in wants)]
     try:
         radius = max(1, min(int(p.get("radius") or 10), 50))
     except (TypeError, ValueError, OverflowError):
@@ -343,6 +355,7 @@ def clean_prefs(p):
         "level": pick("level", set(LEVEL_WORDS) | {"any"}, "any"),
         "wants": wants,
         "skills": skills,
+        "exclude": exclude,
         "job_types": types,
         "min_salary": salary,
         "location": place,
@@ -852,6 +865,20 @@ def _hit(word, text):
     return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
 
 
+def left_out_rx(term):
+    """The pattern for a word or phrase to leave out: whole words, and the
+    last word also as a plural. A space and "-" are the same. "night shifts"
+    finds "Night Shift" and "Night-Shift"; "agency" finds "Agencies"; "sales"
+    does not find "Salesperson" or "Sale" (a town)."""
+    words = [w for w in re.split(r"[\s-]+", singular(term)) if w]
+    last = words.pop()
+    if re.search(r"[b-df-hj-np-tv-z]y$", last):          # agency, agencies
+        last = re.escape(last[:-1]) + "(?:y|ies)"
+    else:
+        last = re.escape(last) + "(?:s|es)?"
+    return r"(?<!\w)" + r"[\s-]+".join([re.escape(w) for w in words] + [last]) + r"(?!\w)"
+
+
 # Ads that cost the job seeker money or pay only commission: pay-to-train bait
 # ("our course costs £2,995, finance available"), a fee for the job ("a £45
 # registration fee is taken from your first wage"), a paid starter kit, and
@@ -1055,6 +1082,10 @@ def score(job, prefs):
     why, pts = [], 0
     if harmful(title, desc):
         return None, "asks for money"
+    # The title only: an ad text says "no sales experience needed" or "no
+    # agencies, please" in an ad that the person wants.
+    if any(re.search(left_out_rx(t), title) for t in prefs["exclude"]):
+        return None, "left out"
 
     # 1. Title fit - the big one.
     best = 0
@@ -1282,10 +1313,12 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
 # email
 # ----------------------------------------------------------------------------
 
-# Same colours as docs/style.css: Teal Slate background, Forest Green type.
-C = {"bg": "#1a2023", "head": "#6bbf7a", "text": "#a9d9b5", "strong": "#c4f2d0",
-     "muted": "#6a8f74", "link": "#89f6c4", "rule": "#3f5446", "btn": "#6bbf7a",
-     "btn_ink": "#121a16", "btn_edge": "#2e7d32", "lime": "#cddc39"}
+# Same colours as docs/style.css: neutral type on a dark grey with a faint
+# green tint. Green is only an accent (the top line, the brand, "NEW", links
+# to support), so the job ads come first.
+C = {"bg": "#121815", "head": "#eef2ef", "text": "#d5ddd8", "strong": "#eef2ef",
+     "muted": "#97a59d", "link": "#9fd3b2", "rule": "#2b3630", "btn": "#2f7350",
+     "accent": "#7fc49a"}
 F = "'Source Sans 3','Segoe UI',Arial,sans-serif"
 M = "'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace"
 
@@ -1350,6 +1383,7 @@ def render(jobs, prefs, manage_url, st, email=""):
     where = escape(place_text(prefs))
     site = escape(st["site_url"].rstrip("/"), quote=True)
     link = f"color:{C['link']};text-decoration:underline"
+    title_link = f"color:{C['head']};text-decoration:underline"
 
     rows = []
     for j in jobs:
@@ -1359,19 +1393,20 @@ def render(jobs, prefs, manage_url, st, email=""):
         nowrap = lambda x: f'<span style="white-space:nowrap">{x}</span>'
         meta = " · ".join(nowrap(escape(x)) if x == age else escape(x)
                           for x in (j["company"], j["location"], age) if x and x not in HIDE)
-        new = (f'<span style="font:700 12px {M};color:{C["lime"]};letter-spacing:.06em">NEW</span>&nbsp; '
+        new = (f'<span style="font:700 12px {M};color:{C["accent"]};letter-spacing:.06em">NEW</span>&nbsp; '
                if days is not None and days <= 2 else "")
         # The pay and the job type each stay on one line.
         why = " · ".join(nowrap(escape(w)) if w.startswith("£") or w == job_type(j) else escape(w)
                          for w in reasons(j))
         url = escape(j["url"], quote=True)
         name, home = CREDIT.get(j.get("source"), ("", ""))
-        credit = f' · <a href="{home}" style="{link};white-space:nowrap">{name}</a>' if name else ""
+        credit = (f' · <a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">'
+                  f'{name}</a>' if name else "")
         # The title is a heading, so a screen reader can jump from job to job,
         # and each job's details come after its title, as in the plain text.
         rows.append(f"""
 <tr><td style="padding:20px 0;border-top:1px solid {C['rule']};word-wrap:break-word">
-  <h2 style="margin:0;font:700 21px/1.3 {F};color:{C['link']}">{new}<a href="{url}" style="font:700 21px/1.3 {F};{link}">{escape(j['title'])}</a></h2>
+  <h2 style="margin:0;font:700 21px/1.3 {F};color:{C['head']}">{new}<a href="{url}" style="font:700 21px/1.3 {F};{title_link}">{escape(j['title'])}</a></h2>
   <div style="font:17px/1.5 {F};color:{C['text']};margin-top:4px">{meta}{credit}</div>
   <div style="font:400 15px/1.5 {F};color:{C['muted']};margin-top:4px">{why}</div>
 </td></tr>""")
@@ -1412,7 +1447,7 @@ def render(jobs, prefs, manage_url, st, email=""):
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{C['bg']}" lang="en-GB" dir="ltr"><tr><td style="padding:28px 18px">
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <div style="max-width:600px;margin:0 auto">
-  <div style="font:700 13px {M};color:{C['muted']}">{escape(st['brand_name'])}</div>
+  <div style="font:700 13px {M};color:{C['accent']};border-top:3px solid {C['btn']};padding-top:14px">{escape(st['brand_name'])}</div>
   <h1 style="font:800 28px/1.2 {F};color:{C['head']};margin:14px 0 6px">{hi}, {n} job ad{'s' if n != 1 else ''} for you</h1>
   <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 18px">{what} · {where}. The best job ads are at the top.</p>
   <table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
