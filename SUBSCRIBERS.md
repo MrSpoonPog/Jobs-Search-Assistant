@@ -267,7 +267,11 @@ It shows each address that it changed. If it shows no rows, check the address.
   same town (a re-post). The same title and company in any town is held back
   for 3 weeks (`max_days_old` plus 7 days), because Reed and Adzuna often list
   one ad with different place names, some days apart. After that, the same job in another town counts as
-  a new opening.
+  a new opening. To find the same title and company, I ignore a legal ending
+  ("Ltd", "plc"), "the", "UK" and "Group" in the company name. In the title,
+  I ignore a work-mode or pay part ("(Remote)", "- £28k"), "URGENT",
+  "Immediate start" and a reference code. A town or other brackets stay, so
+  "Admin Assistant (Maternity Cover)" is another job.
 - **Changing settings:** they send the form again with the same email
   address. The new settings apply only after they open the new confirmation
   link and press **Confirm**, so nobody can change someone else's settings.
@@ -301,10 +305,10 @@ distance, share one search. Each job then gets a score out of 100:
 | Points | For |
 |---|---|
 | 45, 28 or 12 | All words of a wanted job in the title (45); half of them or more in the title and the rest in the description (28); or all of them only in the description (12) |
-| 18 or 6 | A word for their level in the title (18), else 6. A senior title gets −15 instead when a student or graduate chose "any level" |
+| 18 or 6 | A word for their level in the title (18), else 6. For "senior", only a senior title gets 18. A senior title gets −15 instead when a student or graduate chose "any level" |
 | 20, 12 or 5 | Posted in the last 2 days (20), 7 days (12) or 14 days (5) |
 | 4 a skill, up to 12 | Each of their skills that the advert names |
-| 8 | Salary at or above their lowest salary |
+| 8 | Salary at or above their lowest salary. An hourly rate counts as 37.5 hours a week for 52 weeks |
 | 5 | Job type matches, when the board gives one. Full-time or part-time and permanent or contract are checked as 2 separate questions |
 | 10 or 6 | A local result (10), or a remote result that says remote (6) |
 
@@ -328,21 +332,47 @@ jobs in care homes" finds "Care Home". Words such as "physics", "business"
 and "sales" stay as they are. "jobs in the energy sector" searches for
 "energy".
 
-These remove a job: the wanted job is not in the title or description; a
-senior title for someone who wants internship, entry level or junior (a
-word that the person asked for, such as "head" in "head chef", does not
-count, "Head Office" and "Lead Generation" are not ranks, and "manager", "lead" and "architect" do not count when the title
-also says "graduate", "trainee", "apprentice" or "junior", or has
-"intern", "internship", "placement" or "apprenticeship" after it, as in
-"Product Manager Intern" (but not "Manager - Apprenticeship Programme" or
-"Lead Apprenticeship Coach"); "Apprenticeship Manager" and
-"Placement Lead" run a scheme, so they stay senior); no
-internship word in the title for someone who wants an internship; a known
-salary under their lowest; a known job type that is wrong; a remote result
-that does not say remote; an advert older than `max_days_old`.
+These remove a job:
 
-Adzuna guesses a salary for some ads that give none. I ignore a guessed
-salary: it does not show in the email, and it does not remove an ad.
+- The wanted job is not in the title or description.
+- A senior title for someone who wants internship, entry level or junior.
+- A supervisor, team leader or shift leader title for someone who wants
+  internship or entry level.
+- A graduate, trainee, apprentice, junior or internship title for someone
+  who wants mid level or senior. "Graduate Recruitment Manager" hires
+  graduates, so it stays.
+- A "head of", director, chief, VP or principal title for someone who wants
+  mid level.
+- No internship word in the title for someone who wants an internship.
+- A known salary under their lowest.
+- A known job type that is wrong.
+- A remote result that does not say remote.
+- An advert older than `max_days_old`.
+
+For the level rules:
+
+- A word that the person asked for does not count, such as "head" in "head
+  chef".
+- "Head Office", "Lead Generation", "Senior Living", "Senior School" and
+  "Junior School" are not ranks.
+- For junior, "Senior Care Assistant" and "Senior Support Worker" are not
+  senior posts.
+- "Manager", "lead" and "architect" do not count when the title also says
+  "graduate", "trainee", "apprentice", "junior" or "jr", or has "intern",
+  "internship", "placement" or "apprenticeship" after it, as in "Product
+  Manager Intern". "Manager - Apprenticeship Programme", "Lead
+  Apprenticeship Coach", "Apprenticeship Manager" and "Placement Lead" run a
+  scheme, so they stay senior.
+
+Salaries:
+
+- Reed gives an hourly rate as it is, such as 12.21. An hourly rate (60 or
+  less) counts as 37.5 hours a week for 52 weeks, so £12.21 an hour is
+  £23,810 a year. The email shows "£12.21 an hour".
+- A daily and a weekly rate look alike (£95 a day, £600 a week). So a rate
+  from 61 to 4,999 does not remove an ad, and it does not show in the email.
+- Adzuna guesses a salary for some ads that give none. I ignore a guessed
+  salary: it does not show in the email, and it does not remove an ad.
 
 ---
 

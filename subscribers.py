@@ -75,8 +75,12 @@ SENIOR = ["senior", "snr", "sr", "principal", "head of", "head",
 # "Graduate Architect") or the person asked for that word.
 SENIOR_SOFT = ["lead", "manager", "architect", "staff engineer", "staff scientist",
                "staff software engineer"]
+# A first step up: wants some experience, so not for internship or entry level.
+SUPERVISOR = ["supervisor", "team leader", "shift leader"]
+# Too senior for someone who wants a mid-level job, unless asked for.
+TOP = ["head of", "director", "chief", "vp", "vice president", "principal"]
 # Words for the person in the job.
-ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "junior",
+ENTRY_MARK = ["graduate", "grad", "trainee", "apprentice", "junior", "jr",
               "entry level", "entry-level"]
 # A scheme word after the senior word names the job ("Product Manager Intern
 # Summer 2027", "Area Manager Placement Year"), unless a word for running the
@@ -509,17 +513,37 @@ def score(job, prefs):
     hard = [w for w in SENIOR if not base.word_hit([w], asked)]
     soft = [w for w in SENIOR_SOFT if not base.word_hit([w], asked)]
     soft_alt = "|".join(re.escape(w) for w in soft)
-    # "Head Office Administrator", "Sales Executive - Lead Generation": fixed
-    # phrases, not ranks. "Head of Office Administration" stays senior.
-    rank = re.sub(r"(?<!\w)(?:head office|lead gen(?:eration)?)(?!\w)", " ", title)
+    # "Head Office Administrator", "Sales Executive - Lead Generation", "Care
+    # Assistant - Senior Living", "Teacher - Junior School": fixed phrases,
+    # not ranks. "Head of Office Administration" stays senior.
+    rank = re.sub(r"(?<!\w)(?:head office|lead gen(?:eration)?|senior (?:living|school|citizens?)|junior school)(?!\w)",
+                  " ", title)
+    if level == "junior":
+        # "Senior Care Assistant" is a front-line job that wants some experience, not a senior post.
+        rank = re.sub(r"(?<!\w)senior (?=carers?(?!\w)|(?:care|support|healthcare|sales|retail|teaching)"
+                      r" (?:assistant|worker)s?(?!\w))", " ", rank)
     entry_title = base.word_hit(ENTRY_MARK, rank) or (
         soft and re.search(rf"(?<!\w)(?:{soft_alt})(?!\w).*(?<!\w){SCHEME}", rank))
     senior_title = base.word_hit(hard, rank) or (base.word_hit(soft, rank) and not entry_title)
     if level in ("intern", "entry", "junior") and senior_title:
         return None, None
+    if (level in ("intern", "entry") and not entry_title
+            and base.word_hit([w for w in SUPERVISOR if not base.word_hit([w], asked)], rank)):
+        return None, None
     if level == "intern" and not base.word_hit(LEVEL_WORDS["intern"], title):
         return None, None
-    if level != "any" and base.word_hit(LEVEL_WORDS[level], title):
+    if level in ("mid", "senior"):
+        # No graduate, trainee, apprentice, junior or intern jobs. "Graduate
+        # Recruitment Manager" hires graduates, so it is not one.
+        own = re.sub(r"(?<!\w)(?:graduate|trainee|apprentice|junior)s? (?:recruit\w*|coordinator|officer|advisor"
+                     r"|coach|tutor|trainer|assessor|mentor)(?!\w)", " ", rank)
+        if (base.word_hit([w for w in ENTRY_MARK if not base.word_hit([w], asked)], own)
+                or re.search(rf"(?<!\w){SCHEME}", own)):
+            return None, None
+        if level == "mid" and base.word_hit([w for w in TOP if not base.word_hit([w], asked)], rank):
+            return None, None
+    # "senior" only for a senior title: not for "Staff Nurse" or "Trainee Manager".
+    if level == "senior" and senior_title or level not in ("any", "senior") and base.word_hit(LEVEL_WORDS[level], title):
         pts += 18
         why.append({"intern": "internship", "entry": "entry level", "junior": "junior",
                     "mid": "mid level", "senior": "senior"}[level])
@@ -528,17 +552,22 @@ def score(job, prefs):
     else:
         pts += 6
 
-    # 3. Salary.
+    # 3. Salary. Reed gives an hourly rate as it is (12.21). The person gives a
+    # yearly salary, so an hourly rate counts as 37.5 hours a week for 52 weeks.
+    # A daily and a weekly rate look alike (£95 a day, £600 a week), so those
+    # are not compared and not shown.
     smin, smax = job.get("salary_min"), job.get("salary_max")
-    top = smax or smin
-    if prefs["min_salary"] and top:
-        # very low numbers are hourly or daily rates - do not compare them
-        if top >= 5000 and top < prefs["min_salary"]:
+    top, low = max(smin or 0, smax or 0), smin or smax
+    hourly = 0 < top <= 60
+    yearly = top * 1950 if hourly else top
+    if prefs["min_salary"] and yearly >= 5000:
+        if yearly < prefs["min_salary"]:
             return None, None
-        if top >= prefs["min_salary"]:
-            pts += 8
-    if smin and smin >= 5000:
-        why.append(f"£{int(smin):,}" + (f"-£{int(smax):,}" if smax and smax > smin else ""))
+        pts += 8
+    if top >= 5000:
+        why.append(f"£{int(low):,}" + (f"-£{int(top):,}" if top > low else ""))
+    elif hourly:
+        why.append(f"£{low:.2f}" + (f"-£{top:.2f}" if top > low else "") + " an hour")
 
     # 4. Job type, where the board tells us.
     # Compare each group on its own: "full-time" says nothing about "permanent".
@@ -585,9 +614,43 @@ def score(job, prefs):
 HIDE = {"Unknown", "Unspecified"}
 
 
+# Parts that differ between two listings of one advert. Company: a legal
+# ending, "the", "uk" or "group" ("Acme Ltd" is "Acme"). Title: a work-mode or
+# pay tag ("(Remote)", "- £28k"), "URGENT", "Immediate start" or a reference
+# code. Not a town or other brackets: "Support Worker - Leeds" and "Admin
+# Assistant (Maternity Cover)" can be other jobs.
+CO_NOISE = re.compile(r"(?<!\w)(?:the|ltd|limited|plc|llp|llc|inc|uk|group)(?!\w)")
+TITLE_NOISE = re.compile(
+    r"\burgent(?:ly)?\b(?! care| treatment| response)|\b(?:immediate(?:ly)? start|start (?:asap|immediately|today)"
+    r"|asap|apply (?:now|today)|full training(?: provided| given)?|no experience (?:needed|required|necessary))\b"
+    r"|\b(?:job )?(?:ref(?:erence)?|req)\b\W{0,3}[a-z]*[/-]?\d[\w/-]*")
+MODE_WORDS = {"remote", "fully", "uk", "hybrid", "home", "based", "wfh", "first", "working", "only"}
+
+
+def _role_title(title):
+    keep = []
+    for seg in re.split(r"[-\u2013\u2014|()\[\],/]", TITLE_NOISE.sub(" ", norm(title))):
+        words = re.findall(r"[a-z0-9+#]+", seg)
+        if "£" in seg or (words and set(words) <= MODE_WORDS):
+            continue
+        keep.append(seg)
+    # A title of work-mode words only ("Home Based") stays whole: else every
+    # such job from one company would look like the same job.
+    return " ".join(keep) if re.search(r"[a-z0-9]", " ".join(keep)) else norm(title)
+
+
 def same_role_key(job):
     """Adzuna and Reed often list the same advert - match on title + company.
     With no company, use the link: one title alone would block other employers."""
+    if job["company"] in HIDE:
+        return base.job_key(job)
+    company = CO_NOISE.sub(" ", norm(job["company"]).replace("&", " and "))
+    return re.sub(r"[^a-z0-9]", "", _role_title(job["title"]) + company)
+
+
+def old_role_key(job):
+    """The key that history saved before 23 Dec 2026. Checked too, so that a job
+    sent before is not sent again. Delete it after 23 Mar 2027 (90 days)."""
     if job["company"] in HIDE:
         return base.job_key(job)
     return re.sub(r"[^a-z0-9]", "", norm(job["title"] + job["company"]))
@@ -621,7 +684,9 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
         key = base.job_key(job)
         dup = same_role_key(job)
         place = f"p:{dup}@{town(job)}"
-        if key in already or place in already or recent(dup) or dup in seen:
+        old = old_role_key(job)
+        if (key in already or place in already or recent(dup) or dup in seen
+                or recent(old) or f"p:{old}@{town(job)}" in already):
             continue
         pts, why = score(job, prefs)
         if pts is None or pts < min_score:
@@ -676,7 +741,7 @@ def render(jobs, prefs, manage_url, st, email=""):
         new = (f'<span style="font:700 12px {M};color:{C["lime"]};letter-spacing:.06em">NEW</span>&nbsp; '
                if days is not None and days <= 2 else "")
         why = " · ".join(nowrap(escape(w)) if w.startswith("£") else escape(w)
-                         for w in j["why"][:4] if w != "new")
+                         for w in [w for w in j["why"] if w != "new"][:4])
         url = escape(j["url"], quote=True)
         # Adzuna's terms ask for a credit on each Adzuna job ad.
         credit = (f' · <a href="https://www.adzuna.co.uk" style="{link}">Jobs by Adzuna</a>'
@@ -765,7 +830,7 @@ def render_text(jobs, prefs, manage_url, st, email=""):
         posted = parse_date(j.get("posted"))
         days = max(0, (NOW - posted).days) if posted else None
         age = "" if days is None else ("today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago")
-        why = ", ".join(w for w in j["why"][:4] if w != "new")
+        why = ", ".join([w for w in j["why"] if w != "new"][:4])
         lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age) if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
         lines += ["  Jobs by Adzuna: https://www.adzuna.co.uk"] if j.get("source") == "adzuna" else []
