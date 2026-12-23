@@ -414,7 +414,11 @@ These remove a job:
 - A remote result that needs days in an office ("Hybrid: 3 days a week in
   our Leeds office", "office based"), for someone who asked for remote
   only, or when the office is not in their place. "Fully remote" or
-  "remote-first" in the ad keeps it.
+  "remote-first" in the ad keeps it, unless the ad also says plainly that
+  the job needs the office: "on-site only, no remote working is possible",
+  "remote working one day a week", "you must come to our London office
+  every Tuesday". "You won't be required to come to the office" does not
+  count.
 - An advert older than `max_days_old`, or with a closing date that has
   passed.
 - An unpaid NHS post (a voluntary or honorary contract).

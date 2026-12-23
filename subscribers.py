@@ -1335,10 +1335,26 @@ OFFICE_DAYS = re.compile(
     r"(?:[a-z]+ ){0,2}(?:office|site|hub|branch)(?!\w)"
     r"|office[- ]based|office days?(?!\w)|commuting distance)")
 FULLY_REMOTE = re.compile(r"(?<!\w)(?:fully remote|100% remote|remote[- ]first|remote only|entirely remote)(?!\w)")
+# Said so plainly, even in a "remote-first" ad: "on-site only, no remote
+# working is possible", "most work is on-site, with remote working one day
+# a week", "you must come to our London office every Tuesday". Not after
+# "not", "no need" or "never": "you won't be required to come to the office".
+MUST_OFFICE = re.compile(
+    r"(?<!\w)(?:on[- ]?site only|office[- ]based only|(?:fully|100%|entirely) (?:on[- ]?site|office[- ]based)"
+    r"|no (?:remote|home|hybrid) (?:working|work|options?)|(?:remote|home) (?:working|work) is not (?:possible|available"
+    r"|offered|an option)|(?:this|it) is not a remote (?:role|job|position)"
+    r"|most (?:of (?:the|your) )?(?:work|time|week) (?:is|will be) (?:on[- ]?site|in (?:the|our|an?) (?:[a-z]+ ){0,2}office)"
+    r"|(?:remote working|working from home|work from home|wfh|home working) (?:is )?(?:only )?(?:for )?(?:one|1) day"
+    r" (?:a|per) week"
+    r"|(?:must|will need to|need to|required to|expected to|have to) (?:come|attend|be|work)(?: in| into| to| at| from)?"
+    r" (?:our|the|an?) (?:[a-z]+ ){0,2}office)(?!\w)")
+NOT_HERE = re.compile(r"(?:(?<!\w)(?:not|no|never|without)|n't)(?: \w+){0,3} $")
 
 
 def needs_office(title, desc):
     """True if a remote-search ad says the job needs days in an office."""
+    if any(not NOT_HERE.search(desc[max(0, m.start() - 30):m.start()]) for m in MUST_OFFICE.finditer(desc)):
+        return True
     if FULLY_REMOTE.search(f"{title} {desc}"):
         return False
     return bool(re.search(r"(?<!\w)hybrid(?!\w)", title) or OFFICE_DAYS.search(desc))
