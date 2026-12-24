@@ -306,6 +306,13 @@ It shows each address that it changed. If it shows no rows, check the address.
   as "Practice", "Services" or "NHS Trust" ("Headington Dental" and
   "Headington Dental Practice"). The shorter name needs 2 words or more, so
   "Kings College" and "Kings College Hospital" stay apart.
+  2 such ads in one email stay apart when they show 2 posts: both give
+  postcodes in different districts, or both give a pay and one is more
+  than 25% above the other. A second post takes only a free place: it
+  pushes out no other ad. When the employer already has 3 ads in the
+  email, its other posts go in 1 line under the same job ("4 more posts
+  at Akari Care Limited: Prudhoe · Gateshead · …"), each place with its
+  own link. These posts count as sent.
 - **A weekly tip:** the first job email of each week can add 1 tip for the
   kind of job that the person wants: a free course, work experience, a paid
   training job, a grant or an exam discount (for example AWS Skill Builder for a cloud job, or
@@ -605,7 +612,18 @@ Compare them from day to day: a big change shows where to look.
 - `people with no job email for 14+ days`: people who confirmed 14 or
   more days ago and got no job email in the last 14 days, this run
   included. If it grows, their searches may be too narrow, or a rule
-  removes too much.
+  removes too much. These people get no email at all, so they cannot
+  know that their settings find nothing. To see who they are, run this
+  in the Supabase SQL Editor:
+
+  ```sql
+  select email, prefs->>'wants' as wants, prefs->>'location' as place,
+         prefs->>'radius' as miles, confirmed_at, last_sent_at
+    from public.subscribers
+   where status = 'active' and confirmed_at <= now() - interval '14 days'
+     and (last_sent_at is null or last_sent_at <= now() - interval '14 days')
+   order by last_sent_at nulls first;
+  ```
 
 If the counts go wrong, one line says `quality: no summary this time`. The
 emails and the rest of the run are not affected.

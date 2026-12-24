@@ -1822,6 +1822,9 @@ def town(job):
 # Not POSTCODE (above): place lookup needs that one.
 DISTRICT_RX = re.compile(r"([A-Z]{1,2}[0-9][A-Z0-9]?) ?(?:[0-9][A-Z]{2})?")
 PAY_GAP = 1.25
+# A 2nd post takes a free place only while its employer has fewer ads than
+# this in the email. The rest go in 1 line under the same job: see pick_jobs.
+EMPLOYER_CAP = 3
 
 
 def districts(job):
@@ -1866,7 +1869,10 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
     the same ad on both boards, often with different place names). After
     repost_days, the same job in another town is a new opening, so it is sent.
     In one email, 1 copy of each job, unless other_post() shows 2 posts. The
-    2nd post then only takes a free place: it pushes out no other ad."""
+    2nd post then only takes a free place: it pushes out no other ad. When
+    its employer already has EMPLOYER_CAP ads in the email, it goes in the
+    "more" list of the same job: 1 line with its place and link. A post in
+    that line is saved as sent, as the cards are."""
     cutoff = NOW - timedelta(days=repost_days)
 
     def recent(k):
@@ -1905,7 +1911,23 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
     order = lambda j: (j["score"], in_place(j, prefs), j.get("posted") or "")
     ranked.sort(key=order, reverse=True)
     second.sort(key=order, reverse=True)
-    picked = sorted(ranked[:limit] + second[:max(0, limit - len(ranked))], key=order, reverse=True)
+    top = ranked[:limit]
+    boss = lambda j: (order_free_key(j) or (0, j["key"]))[1]
+    count, extra, more = Counter(boss(j) for j in top), [], []
+    for j in second:
+        if len(extra) >= limit - len(top):
+            break
+        if count[boss(j)] >= EMPLOYER_CAP:
+            more.append(j)
+            continue
+        count[boss(j)] += 1
+        extra.append(j)
+    picked = sorted(top + extra, key=order, reverse=True)
+    for j in more:
+        free = order_free_key(j)
+        host = next((x for x in picked[::-1] if x["dup"] == j["dup"] or free and same_job(free, order_free_key(x))),
+                    None) or next(x for x in picked[::-1] if boss(x) == boss(j))
+        host.setdefault("more", []).append(j)
     COUNTS["ads picked"] += len(picked)
     return picked
 
@@ -2271,6 +2293,20 @@ def tip_html(tip, st):
   <p style="font:15px/1.6 {F};color:{C['muted']};margin:4px 0 0">I checked this on {tip_checked(tip)}. Offers can change, so read the page first. I get nothing for this link. {more}</p>"""
 
 
+def more_text(more, job):
+    """ "3 more posts at Akari Care Limited": the start of the line for the
+    posts in job["more"] (see pick_jobs)."""
+    co = job["company"] if job["company"] not in HIDE else "this employer"
+    return f"{len(more)} more post{'s' if len(more) != 1 else ''} at {co}"
+
+
+def more_place(post, job):
+    """The place of 1 post in that line, and its title when it is not the
+    title of the job above it."""
+    loc = post.get("location") if post.get("location") not in HIDE else ""
+    return ", ".join(x for x in (post["title"] if post["dup"] != job["dup"] else "", loc) if x) or "another place"
+
+
 def render(jobs, prefs, manage_url, st, email="", tip=None):
     """The job email. Links are underlined, the only filled shape is none:
     each job title IS the link, so nothing looks clickable that is not."""
@@ -2299,6 +2335,12 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
         why = " · ".join(nowrap(escape(w)) if w.startswith("£") or w == job_type(j) else escape(w)
                          for w in reasons(j))
         url = escape(j["url"], quote=True)
+        also = ""
+        if more := j.get("more"):
+            places = "&nbsp;· ".join(f'<a href="{escape(x["url"], quote=True)}" style="{link}">{escape(more_place(x, j))}</a>'
+                                     for x in more)
+            also = (f'\n  <p style="font:17px/1.5 {F};color:{C["text"]};margin:4px 0 0">'
+                    f'{escape(more_text(more, j))}: {places}</p>')
         name, home = CREDIT.get(j.get("source"), ("", ""))
         credit = (f'&nbsp;· <a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">'
                   f'{name}</a>' if name else "")
@@ -2308,7 +2350,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
 <tr><td style="padding:20px 0;border-top:1px solid {C['rule']};word-wrap:break-word">
   <h2 style="margin:0;font:600 21px/1.3 {F};color:{C['head']}">{new}<a href="{url}" style="font:600 21px/1.3 {F};{title_link}">{escape(j['title'])}</a></h2>
   <p style="font:17px/1.5 {F};color:{C['text']};margin:4px 0 0">{meta}{credit}</p>
-  <p style="font:400 15px/1.5 {F};color:{C['muted']};margin:4px 0 0">{why}</p>
+  <p style="font:400 15px/1.5 {F};color:{C['muted']};margin:4px 0 0">{why}</p>{also}
 </td></tr>""")
 
     support = ""
@@ -2358,7 +2400,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.
   </p>
   <p style="font:15px/2 {F};color:{C['muted']};margin:12px 0 0">
-    To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with {show_address(email) if email else 'this email address'}. Your new settings replace all your earlier settings. Send all of them again, not only the changes.<br>
+    To change your settings, <a href="{site}/" style="color:{C['text']};text-decoration:underline">send the form again</a> with {show_address(email) if email else 'this email address'}. Your new settings replace all your earlier settings. Send all of them again, not only the changes. I send you a link to confirm them. Until you confirm, your current settings stay.<br>
     <a href="{escape(manage_url, quote=True)}" style="color:{C['text']};text-decoration:underline">Unsubscribe and delete my details</a>
   </p>
 </div>
@@ -2395,6 +2437,8 @@ def render_text(jobs, prefs, manage_url, st, email="", tip=None):
         lines += [j["title"], f"  {j['url']}",
                   "  " + " · ".join(x for x in (j["company"], j["location"], age, closes_text(j)) if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
+        if more := j.get("more"):
+            lines += [f"  {more_text(more, j)}:"] + [f"    {more_place(x, j)}: {x['url']}" for x in more]
         name, home = CREDIT.get(j.get("source"), ("", ""))
         lines += [f"  {name}: {home}"] if name else []
         lines += [""]
@@ -2413,6 +2457,7 @@ def render_text(jobs, prefs, manage_url, st, email="", tip=None):
     lines += [f"You get this because you signed up at {st['brand_name']}.",
               f"To change your settings, send the form again with {email or 'this email address'}.",
               "Your new settings replace all your earlier settings. Send all of them again, not only the changes.",
+              "I send you a link to confirm them. Until you confirm, your current settings stay.",
               "The form:", site, "",
               "Unsubscribe and delete my details:", manage_url]
     return "\n".join(lines)
@@ -2701,7 +2746,10 @@ def run_one(sub, db, searcher, st, args, who):
     time.sleep(0.6)                          # Resend free tier: 2 requests a second
     try:
         # the link, title+company and title+company+town: see pick_jobs
-        db.record_sent(sub["id"], sorted({k for j in jobs for k in (j["key"], j["dup"], j["place"])}))
+        # The posts in a "more" line count as sent too: the person saw them
+        # with their links, so they must not come back as cards later.
+        shown = jobs + [x for j in jobs for x in j.get("more", ())]
+        db.record_sent(sub["id"], sorted({k for j in shown for k in (j["key"], j["dup"], j["place"])}))
     except Exception as e:                                       # noqa: BLE001
         print(f"  ! sent to {who}, but could not save the history: {safe(e)}")
     EMAILED[sub["id"]] = [j["score"] for j in jobs]
