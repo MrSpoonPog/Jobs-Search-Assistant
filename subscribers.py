@@ -1050,7 +1050,7 @@ def title_share(phrase, title):
     best = 0
     for words, text in ((_words(phrase), title), (_words(joined(norm(phrase))), joined(title))):
         if words:
-            best = max(best, sum(1 for w in words if _hit(w, text)) / len(words))
+            best = max(best, sum(1 for w in words if _hit(w, text, words)) / len(words))
     return best
 
 
@@ -1164,11 +1164,21 @@ def _words(text):
     return [w for w in re.findall(r"[a-z0-9+#]+", norm(text)) if len(w) > 1]
 
 
-def _hit(word, text):
+# A longer word can be the start of a word, but not of these other words:
+# "nurse" is not "nursery", so a school nursery ad does not go to a person
+# who wants "staff nurse". If the wanted job also has the longer word
+# ("nursery nurse"), "nurse" still finds "nursery", as before.
+NOT_AFTER = {"nurse": "ry|ries"}
+
+
+def _hit(word, text, also=()):
     """Is the word in the text? Short words must be whole words ("java" is not
     "JavaScript", "it" is not "Italian", "data" is not "database"). Longer
-    words can be the start of a word ("analyst" finds "analysts")."""
+    words can be the start of a word ("analyst" finds "analysts"), but not
+    as NOT_AFTER says. also: the other words of the wanted job."""
     end = r"(?:s|es)?(?!\w)" if len(word) <= 4 else ""
+    if word in NOT_AFTER and not any(w != word and w.startswith(word) for w in also):
+        end = rf"(?!{NOT_AFTER[word]})"
     if word in ("internship", "apprenticeship"):   # also finds "Intern", "Apprentice"
         word, end = word[:-4], r"(?:s|ships?)?(?!\w)"
     return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
@@ -1188,11 +1198,11 @@ CAPS_WORDS = {
 }
 
 
-def _text_hit(word, text, raw, title=False):
+def _text_hit(word, text, raw, title=False, also=()):
     """_hit() for an ad text or title: text is norm(raw)."""
     if word in CAPS_WORDS:
         return CAPS_WORDS[word][title].search(raw) is not None
-    return _hit(word, text)
+    return _hit(word, text, also)
 
 
 def left_out_rx(term):
@@ -1472,11 +1482,15 @@ def score(job, prefs):
     jtitle = joined(title)
     raw, raw_title = str(job.get("desc") or ""), str(job.get("title") or "")
 
-    def in_title(w, text=title):
-        return _text_hit(w, text, raw_title, title=True)
-
     for phrase in prefs["wants"]:
         words = _words(phrase)
+
+        def in_title(w, text=title):
+            return _text_hit(w, text, raw_title, title=True, also=words)
+
+        def in_desc(w):
+            return _text_hit(w, desc, raw, also=words)
+
         if not words or other_job(phrase, title):   # "Kitchen Assistant" for "healthcare assistant",
             continue                                # "Auto Electrician" for "electrician"
         share = sum(1 for w in words if in_title(w)) / len(words)
@@ -1487,9 +1501,9 @@ def score(job, prefs):
         jwords = _words(joined(norm(phrase)))
         if share == 1 or (jwords and all(in_title(w, jtitle) for w in jwords)):
             best = max(best, 45)
-        elif share >= 0.5 and all(in_title(w) or _text_hit(w, desc, raw) for w in words):   # "Data Engineer"
+        elif share >= 0.5 and all(in_title(w) or in_desc(w) for w in words):   # "Data Engineer"
             best = max(best, 28)                                         # is not a "data analyst" job
-        elif all(_text_hit(w, desc, raw) for w in words):
+        elif all(in_desc(w) for w in words):
             best = max(best, 12)
     if not best:
         return None, "no match"
