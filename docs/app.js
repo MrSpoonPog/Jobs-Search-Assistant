@@ -36,7 +36,8 @@
     let shown = 0;
     card.querySelectorAll("[data-link]").forEach((a) => {
       const url = cfg[a.dataset.link];
-      if (url) { a.href = url; shown++; } else { a.hidden = true; }
+      // Only an https link: never a "javascript:" link, even by mistake.
+      if (/^https:\/\/[^\s"'<>]+$/i.test(url || "")) { a.href = url; shown++; } else { a.hidden = true; }
     });
     if (!shown && !card.hasAttribute("data-keep")) card.hidden = true;
   });

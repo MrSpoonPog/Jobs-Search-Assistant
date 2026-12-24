@@ -170,8 +170,14 @@ INTERNAL_TEXT = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?) only
 
 def settings():
     cfg = base.load_json(base.CONFIG_PATH, {}) or {}
-    return {**DEFAULTS, **{k: v for k, v in cfg.get("subscribers", {}).items()
-                           if not k.startswith("_")}}
+    st = {**DEFAULTS, **{k: v for k, v in cfg.get("subscribers", {}).items()
+                         if not k.startswith("_")}}
+    # The support links go into every email: only an https link, never a
+    # "javascript:" or "data:" one, even by mistake.
+    for k in ("coffee_url", "monthly_url"):
+        url = safe_url(st[k])
+        st[k] = url if url.lower().startswith("https://") else ""
+    return st
 
 
 # ----------------------------------------------------------------------------

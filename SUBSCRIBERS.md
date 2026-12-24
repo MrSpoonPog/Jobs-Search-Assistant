@@ -161,7 +161,7 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `brand_name` | Name in the emails (Low Noise). If you change it, also change `brand` in `docs/config.js` and `brand_name` in the database (step 2) |
 | `site_url` | Address of the sign-up page, used for links |
 | `email_from` | Sender. Must use your verified Resend domain |
-| `coffee_url`, `monthly_url` | Support buttons in the emails. Empty hides them |
+| `coffee_url`, `monthly_url` | Support buttons in the emails. Empty hides them. Each must start with `https://`, or it is hidden |
 | `max_jobs_per_email` | Most jobs in one email (12) |
 | `min_score` | Lowest score that gets sent (35 of 100) |
 | `max_days_old` | Ignore adverts older than this, on all boards (14). Reed, NHS Jobs, Teaching Vacancies and Find an apprenticeship also ignore adverts with no date |
