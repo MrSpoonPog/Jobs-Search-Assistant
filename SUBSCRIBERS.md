@@ -100,6 +100,10 @@ the jobs a person wants, or the job titles found.
    update private.settings set value = 'https://mrspoonpog.github.io/Jobs-Search-Assistant' where key = 'site_url';
    ```
 
+   The SQL Editor can keep your queries in its list on the left. After the
+   query runs, delete it from that list, or change the key in it back to
+   `re_YOUR_KEY_HERE`, so the key stays only in Vault.
+
    `site_url` must be the same as `site_url` in `config.json`. The
    confirmation link uses the database value, and the job emails use
    `config.json`.
@@ -136,7 +140,10 @@ About the money:
 
 ### 4. Edit the settings
 
-**`docs/config.js`** (public, used by the website):
+**`docs/config.js`** (public, used by the website). Open the file and type
+each value between its empty quotes `""`. Do not delete or change the other
+lines, such as `window.JSA_CONFIG = {` and `brand`: without them the form
+sends nothing. The lines that you fill in look like this:
 
 ```js
 supabaseUrl: "https://abcdxyz.supabase.co",
@@ -157,7 +164,7 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `coffee_url`, `monthly_url` | Support buttons in the emails. Empty hides them |
 | `max_jobs_per_email` | Most jobs in one email (12) |
 | `min_score` | Lowest score that gets sent (35 of 100) |
-| `max_days_old` | Ignore adverts older than this, on all boards (14). Adverts with no date are ignored too |
+| `max_days_old` | Ignore adverts older than this, on all boards (14). Reed, NHS Jobs, Teaching Vacancies and Find an apprenticeship also ignore adverts with no date |
 | `max_calls_per_source` | Most calls to each service in one run (100 each): Reed, Adzuna, NHS Jobs, Teaching Vacancies pages and Find an apprenticeship. postcodes.io gets 5 times this (500) |
 | `max_emails_per_run` | Most job emails in one run (50), so 50 of Resend's 100 a day stay for confirmation emails |
 
@@ -182,7 +189,8 @@ Do this before you merge. After the merge, the daily run can start the next
 morning, and without the secrets it fails.
 
 **Settings**, **Secrets and variables**, **Actions**. Add these next to the
-ones internbot already uses:
+ones internbot already uses. For each secret, click **New repository
+secret**, type the name and the value, then click **Add secret**:
 
 | Secret | Value |
 |---|---|
@@ -663,7 +671,9 @@ emails and the rest of the run are not affected.
   at most 1 confirmation email every 10 minutes and 3 in 24 hours. The whole
   site sends at most 20 confirmation emails an hour and 50 a day. Change the
   caps with `confirm_emails_per_hour` and `confirm_emails_per_day` in
-  `private.settings`. Keep the daily cap well under your Resend quota, so the
+  `private.settings`: in a new SQL query, run
+  `update private.settings set value = '50' where key = 'confirm_emails_per_day';`
+  with your number in place of `50`. Keep the daily cap well under your Resend quota, so the
   job emails still go out. During a flood of fake sign-ups, real people see
   "busy" until the cap clears.
 - **One bad row does not stop the run.** If one person's check fails, the log
@@ -739,27 +749,42 @@ them. Every 3 months or so:
    name to `FIELD_NAME` in `subscribers.py`. Without a name, the email
    says "A tip for any job" and the tips page has no group for it.
 3. Run `python subscribers.py --tips-page docs/tips.html` and
-   `python subscribers.py --preview docs/sample-email.html`. Commit all
-   3 files.
+   `python subscribers.py --preview docs/sample-email.html` (see
+   "Commands"). Then, on the repo's GitHub page, open the `docs` folder,
+   click **Add file**, then **Upload files**. Drag in `tips.json`,
+   `tips.html` and `sample-email.html`, and click **Commit changes**.
 
 ## Commands
 
-First, once: install Python 3 from python.org. On the repo's GitHub page,
-click **Code**, then **Download ZIP**, and unzip it. Open a terminal in that
-folder and run `python -m pip install -r requirements.txt`. Set each key in
+First, once: install Python 3 from python.org. On Windows, tick the box
+that adds Python to PATH on the first screen of the installer. On a Mac or
+Linux, type `python3` where this guide says `python`. On the repo's GitHub
+page, click **Code**, then **Download ZIP**, and unzip it. Open a terminal
+in that folder:
+- Windows: open the folder in File Explorer, click the address bar, type
+  `powershell` and press Enter.
+- Mac: open Terminal, type `cd` and a space, drag the folder into the
+  window, then press Enter.
+
+Then run `python -m pip install -r requirements.txt`. Set each key in
 the same terminal window: `export SUPABASE_URL="https://..."` on a Mac or
 Linux, or `$env:SUPABASE_URL="https://..."` in Windows PowerShell. When you
 close the window, the keys are gone. Do not save them in a file.
 
-The preview needs no keys. A dry run needs `SUPABASE_URL`,
-`SUPABASE_SERVICE_KEY`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY`,
-set in your terminal, and `APPRENTICESHIP_API_KEY` if you use it. On your computer, it also shows the top 5 job titles
-for each person.
+The preview needs no keys. A dry run needs `SUPABASE_URL` and
+`SUPABASE_SERVICE_KEY`. Copy them from Supabase again (step 1, point 3):
+GitHub does not show a saved secret again. For the same results as the
+daily run, also set `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` and `REED_API_KEY`
+(from your Adzuna and Reed developer accounts), and `APPRENTICESHIP_API_KEY`
+if you use it. Without them, the dry run searches fewer job boards. On your
+computer, the dry run also shows the top 5 job titles for each person.
 
 A real run also needs `RESEND_API_KEY`. If you did not keep it, make a new
 key in Resend (step 2, point 3). Without it, the email goes through Gmail
-if `SMTP_USER` and `SMTP_PASS` are set, so it does not test Resend. If they
-are not set, the send fails.
+if `SMTP_USER` and `SMTP_PASS` are set, so it does not test Resend. Then
+the sender is `SMTP_USER`, not `email_from`, and the server is
+`SMTP_HOST` and `SMTP_PORT` (if you do not set them: `smtp.gmail.com` and
+`587`). If `SMTP_USER` and `SMTP_PASS` are not set, the send fails.
 
 ```bash
 python subscribers.py --preview email.html   # sample email, no keys needed
