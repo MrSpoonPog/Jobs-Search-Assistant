@@ -1809,7 +1809,7 @@ FIELD_WORDS = {
              r"secretar\w*|data (?:entry|input)|clerk|coordinator|co ordinator|personal assistant|"
              r"virtual assistant|executive assistant|pa|typist",
     "trades_construction": r"electrician|plumb\w*|carpent\w*|joiner\w*|bricklay\w*|construction|labourer|"
-                           r"site (?:manager|supervisor|engineer)|plaster\w*|roof\w*|decorat\w*|scaffold\w*|"
+                           r"(?<!school )(?<!academy )site (?:manager|supervisor|engineer)|plaster\w*|roof\w*|decorat\w*|scaffold\w*|"
                            r"groundwork\w*|hvac|gas engineer|builder|tiler|multi ?trade|apprentice electrician|"
                            r"(?:kitchen|bathroom) fitter|heating (?:engineer|technician)|"
                            r"(?:quantity |building |land )?surveyor|handym[ae]n|glazier|"
@@ -1844,6 +1844,11 @@ FIELD_WORDS = {
 # subject in it ("science teacher", "teacher of law", "IT teacher") is not a
 # kind of its own. Office kinds stay: "PA to the headteacher".
 TEACHER_RX = re.compile(r"(?<![a-z0-9])(?:(?:head|school)?teach(?:er|ers|ing)?|lecturer|tutor)(?![a-z0-9])")
+# A wanted job that is an internship or a student placement gets tips for
+# students too. Not "graduate scheme": tips such as GitHub's student pack
+# need a current student.
+INTERN_RX = re.compile(r"(?<![a-z0-9])(?:interns?|internships?|placement year|year in industry|industrial placement|"
+                       r"sandwich (?:year|placement)|summer placement)(?![a-z0-9])")
 FIELD_RX = {k: re.compile(rf"(?<![a-z0-9])(?:{v})(?![a-z0-9])") for k, v in FIELD_WORDS.items()}
 FIELD_NAME = {"cyber": "cyber security", "cloud": "cloud", "it_support": "IT support",
               "software": "software", "data": "data", "healthcare": "health", "social_care": "care",
@@ -1857,8 +1862,9 @@ NATIONS = {"uk", "england", "scotland", "wales", "northern ireland"}
 def job_fields(prefs):
     """The kinds of job that the person wants, in the order of their wanted
     jobs. "students" is added for students, recent graduates and people who
-    want an internship. Not for entry level: a career changer can choose it,
-    and tips such as GitHub's student pack are not for them."""
+    want an internship, as the level or in the wanted job ("summer
+    internship"). Not for entry level: a career changer can choose it, and
+    tips such as GitHub's student pack are not for them."""
     found = []
     for want in prefs["wants"]:
         text = joined(norm(want))
@@ -1866,7 +1872,8 @@ def job_fields(prefs):
         if TEACHER_RX.search(text):
             kinds = [k for k in kinds if k in ("teaching", "admin")]
         found += [k for k in kinds if k not in found]
-    if prefs["situation"] in ("student", "graduate") or prefs["level"] == "intern":
+    if (prefs["situation"] in ("student", "graduate") or prefs["level"] == "intern"
+            or any(INTERN_RX.search(norm(w)) for w in prefs["wants"])):
         found.append("students")
     return found
 

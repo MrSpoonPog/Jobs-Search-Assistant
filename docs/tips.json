@@ -219,12 +219,20 @@
     "finance",
     "admin",
     "trades_construction",
-    "engineering"
+    "engineering",
+    "healthcare",
+    "social_care",
+    "teaching",
+    "hospitality_retail",
+    "science",
+    "public_sector",
+    "it_support",
+    "data"
    ],
    "title": "Free Courses for Jobs",
    "cost": "Free",
    "who": "Age 19 or over in England, unemployed or earning less than the limit on the page",
-   "what": "The government pays the fees for a level 3 qualification, such as a diploma, at a local college or provider.",
+   "what": "The government pays the course fees for a level 3 qualification, or a level 2 one in construction, engineering or manufacturing.",
    "url": "https://www.gov.uk/guidance/free-courses-for-jobs",
    "nations": [
     "england"
@@ -493,7 +501,15 @@
    "id": "civil-service-apprenticeships",
    "fields": [
     "public_sector",
-    "students"
+    "students",
+    "finance",
+    "law",
+    "science",
+    "engineering",
+    "cyber",
+    "software",
+    "it_support",
+    "data"
    ],
    "title": "Civil Service apprenticeships",
    "cost": "Paid job with study",
