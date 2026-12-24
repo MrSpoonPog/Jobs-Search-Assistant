@@ -374,12 +374,24 @@ A title that shares words with the wanted job can be a different job:
 says "healthcare"), or "Auto Electrician" for "electrician", "Window
 Cleaner" for "cleaner" and "Registered Veterinary Nurse" for "registered
 nurse". So `JOB_FAMILIES` in `subscribers.py` lists about 45 kinds of job,
-such as care, childcare, kitchen, retail, IT and office work, each as whole
-job phrases. When the title and the wanted job each name a kind of job,
-and they share none, the ad is left out (`no match` in the log). A word
-that is in no family never stops a match, so "Store Assistant" still finds
-"retail assistant", and a bare "nurse" still finds "Veterinary Nurse". To
-add a kind of job, add a line to `JOB_FAMILIES`.
+such as care, childcare, school support, kitchen, retail, IT and office
+work, each as whole job phrases. When the title and the wanted job each
+name a kind of job, and they share none, the ad is left out (`no match` in
+the log). A word that is in no family never stops a match, so "Store
+Assistant" still finds "retail assistant", and a bare "nurse" still finds
+"Veterinary Nurse". School support (teaching assistant, learning support
+assistant, HLTA, midday supervisor, cover supervisor, exam invigilator)
+stops school ads such as "Teaching Assistant" for a "care assistant" whose
+ad text says "pastoral care", or for an "admin assistant". Early years
+school ads ("EYFS Teaching Assistant") are childcare too, so they stay for
+nursery jobs. To add a kind of job, add a line to `JOB_FAMILIES`.
+
+"IT" and "HR" count only in capitals (or as "Human Resources"), because
+"it" and "hrs" are in almost every ad text: before, "IT support" found any
+"Support" title, and "HR assistant" any "Assistant" title. In a title,
+"It", "Hr" and "ICT" count too ("1st Line It Technician", "ICT
+Technician"), but not in an ad text, where a school ad names ICT as a
+subject. The list is `CAPS_WORDS` in `subscribers.py`.
 
 Words such as "jobs", "roles" and "vacancies" are taken out of the wanted
 job, so "marketing jobs" and "jobs in marketing" both search for "marketing".

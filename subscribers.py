@@ -857,7 +857,16 @@ def pay_range(text):
 JOB_FAMILIES = {
     "care": r"care (?:assistant|worker|giver|home|support|team leader)s?|carers?|caregivers?|healthcare|health care"
             r"|nursing (?:assistant|auxiliary|associate)s?|support workers?|hcas?|clinical support|domiciliary|personal care",
-    "childcare": r"nursery|childcare|child care|early years|nann(?:y|ies)|creche|childminders?",
+    "childcare": r"nursery|childcare|child care|early years|eyfs|pre ?school|nann(?:y|ies)|creche|childminders?",
+    # School support jobs. Teaching Vacancies keeps a school ad when half of the
+    # job words are in its title, so "Teaching Assistant" came to people who want
+    # a "care assistant" (with "pastoral care" in the ad text) or "admin assistant".
+    "school support": r"teach\w* (?:and learning )?assi\w*|learning (?:support )?assistants?|classroom assistants?"
+                      r"|hltas?|lsas?|tas?|send? (?:teaching |learning |support |classroom )?assistants?"
+                      r"|(?:mid ?day|lunch ?time) (?:\w+ )?(?:supervisor\w*|assistant)s?|msas?|cover supervisors?"
+                      r"|(?:exam\w* )?invigilators?|(?:achievement|pupil|behaviour) (?:support )?assistants?"
+                      r"|inclusion (?:support (?:assistant|worker)|assistant)s?|learning partners?|breakfast club \w+"
+                      r"|after school club \w+|wrap ?around care",
     "nursing": r"(?:staff|registered|adult|general|ward|mental health|community|practice|theatre|scrub|district"
                r"|paediatric|neonatal|school) nurses?|rgn|rmn|nurse practitioners?",
     "dental": r"dental|dentists?",
@@ -1163,6 +1172,27 @@ def _hit(word, text):
     return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
 
 
+# "it" and "hr" are also everyday words ("it is", "37.5 hrs"), so they count
+# only in capitals, or as "Human Resources". Else "IT support" found any
+# "Support" title and "HR assistant" any "Assistant" title, because the ad
+# text had "it" or "hrs" in it. A title can also have "It", "Hr" or "ICT"
+# ("1st Line It Technician", "ICT Technician"), but not "It's" or "18 Hrs".
+# Not "ICT" in an ad text: a school ad names ICT as a subject.
+CAPS_WORDS = {
+    "it": (re.compile(r"(?<![A-Za-z0-9])IT(?![A-Za-z0-9])"),
+           re.compile(r"(?<![A-Za-z0-9])(?:IT|It|ICT|Ict)(?![A-Za-z0-9'\u2019])")),
+    "hr": (re.compile(r"(?<![A-Za-z0-9])HR(?![A-Za-z0-9])|(?i:human resources)"),
+           re.compile(r"(?<![A-Za-z0-9])(?:HR|Hr)(?![A-Za-z0-9])|(?i:human resources)")),
+}
+
+
+def _text_hit(word, text, raw, title=False):
+    """_hit() for an ad text or title: text is norm(raw)."""
+    if word in CAPS_WORDS:
+        return CAPS_WORDS[word][title].search(raw) is not None
+    return _hit(word, text)
+
+
 def left_out_rx(term):
     """The pattern for a word or phrase to leave out: whole words, and the
     last word also as a plural. A space and "-" are the same. "night shifts"
@@ -1438,21 +1468,26 @@ def score(job, prefs):
     # 1. Title fit - the big one.
     best = 0
     jtitle = joined(title)
+    raw, raw_title = str(job.get("desc") or ""), str(job.get("title") or "")
+
+    def in_title(w, text=title):
+        return _text_hit(w, text, raw_title, title=True)
+
     for phrase in prefs["wants"]:
         words = _words(phrase)
         if not words or other_job(phrase, title):   # "Kitchen Assistant" for "healthcare assistant",
             continue                                # "Auto Electrician" for "electrician"
-        share = sum(1 for w in words if _hit(w, title)) / len(words)
+        share = sum(1 for w in words if in_title(w)) / len(words)
         # With joined() in the wanted job and the title, "healthcare assistant"
         # is all in "Health Care Assistant", and "coordinator" in "Co-ordinator".
         # Only for a full match: as 2 words, "assistant" alone is half of
         # "health care assistant", so any "Assistant" would be a close match.
         jwords = _words(joined(norm(phrase)))
-        if share == 1 or (jwords and all(_hit(w, jtitle) for w in jwords)):
+        if share == 1 or (jwords and all(in_title(w, jtitle) for w in jwords)):
             best = max(best, 45)
-        elif share >= 0.5 and all(_hit(w, f"{title} {desc}") for w in words):   # "Data Engineer" is
-            best = max(best, 28)                                                 # not a "data analyst" job
-        elif all(_hit(w, desc) for w in words):
+        elif share >= 0.5 and all(in_title(w) or _text_hit(w, desc, raw) for w in words):   # "Data Engineer"
+            best = max(best, 28)                                         # is not a "data analyst" job
+        elif all(_text_hit(w, desc, raw) for w in words):
             best = max(best, 12)
     if not best:
         return None, "no match"
