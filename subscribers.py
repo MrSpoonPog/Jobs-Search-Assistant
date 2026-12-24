@@ -68,6 +68,11 @@ DEFAULTS = {
     "max_days_old": 14,
     "max_calls_per_source": 100,
     "max_emails_per_run": 50,
+    # GitHub stops the job at 30 minutes (timeout-minutes), set-up included.
+    # A stop in the middle of one person can leave them marked as checked
+    # with no email, or emailed with no history saved. So the run stops by
+    # itself before that, and the people not checked go first next time.
+    "max_run_minutes": 22,
 }
 
 LEVEL_WORDS = {
@@ -2606,6 +2611,7 @@ def main():
         sys.exit("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set")
     db = DB(url, key)
 
+    deadline = time.monotonic() + float(st["max_run_minutes"]) * 60
     print(f"Run: {NOW:%Y-%m-%d %H:%M} UTC  subscribers{' (dry run)' if args.dry_run else ''}")
     if not args.dry_run:
         try:
@@ -2615,6 +2621,12 @@ def main():
             print(f"  ! cleanup failed ({type(e).__name__}) - old rows stay until the next run")
 
     subs = db.active_subscribers()
+    # The cap is for the day, not for each run: a second run on the same day
+    # (a re-run, or a manual run) sent 50 more, and with the confirmation
+    # emails that went past Resend's 100 a day. 20 hours, as in is_due().
+    recent = NOW - timedelta(hours=20)
+    sent_before = sum(1 for x in subs if (parse_date(x.get("last_sent_at")) or recent) > recent)
+    cap = max(0, int(st["max_emails_per_run"]) - sent_before)
     if args.only:
         subs = [s for s in subs if s["email"] == args.only.lower().strip()]
     print(f"  {len(subs)} active subscribers")
@@ -2631,10 +2643,14 @@ def main():
         if searcher.out_of_budget():
             print("  ! API budget used up - the people not checked go first on the next run")
             break
-        if sent >= int(st["max_emails_per_run"]):
+        if sent >= cap:
             # Resend's free plan has 100 emails a day for job emails and
             # confirmation emails together. Keep room for confirmations.
-            print(f"  ! {sent} job emails sent, the most for one run - "
+            print(f"  ! {sent + sent_before} job emails sent today, the most for one day - "
+                  "the people not checked go first on the next run")
+            break
+        if time.monotonic() > deadline:
+            print(f"  ! the run reached {st['max_run_minutes']} minutes - "
                   "the people not checked go first on the next run")
             break
         try:

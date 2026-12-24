@@ -166,7 +166,8 @@ makerName: "Your first name",          // signs the "Why I made this" note
 | `min_score` | Lowest score that gets sent (35 of 100) |
 | `max_days_old` | Ignore adverts older than this, on all boards (14). Reed, NHS Jobs, Teaching Vacancies and Find an apprenticeship also ignore adverts with no date |
 | `max_calls_per_source` | Most calls to each service in one run (100 each): Reed, Adzuna, NHS Jobs, Teaching Vacancies pages and Find an apprenticeship. postcodes.io gets 5 times this (500) |
-| `max_emails_per_run` | Most job emails in one run (50), so 50 of Resend's 100 a day stay for confirmation emails |
+| `max_emails_per_run` | Most job emails in one day (50), for all runs together, so 50 of Resend's 100 a day stay for confirmation emails. A second run on the same day sends only what is left |
+| `max_run_minutes` | (optional) The run stops by itself after this many minutes (22), before GitHub's 30-minute limit. The people not checked go first on the next run |
 
 You must change 3 values in `config.json`: `email_from` (the same sender as
 in Supabase), `coffee_url` and `monthly_url` (the same links as in
@@ -643,8 +644,8 @@ emails and the rest of the run are not affected.
   you must never charge a fee or commission for contacting, interviewing or
   hiring the people who apply. Low Noise does not. Do not remove the line.
 - **Resend free plan:** 100 emails a day, for job emails and confirmation
-  emails together. A run sends at most `max_emails_per_run` (50) job emails,
-  so 50 stay for confirmation emails (`confirm_emails_per_day` in the
+  emails together. The runs of one day send at most `max_emails_per_run` (50)
+  job emails together, so 50 stay for confirmation emails (`confirm_emails_per_day` in the
   database, also 50). Keep the two at 100 or less together. The people not
   emailed go first on the next run, so on a busy Monday some people get
   their job email on Tuesday. When Resend says the limit is reached, the run
