@@ -1167,8 +1167,13 @@ def _words(text):
 # A longer word can be the start of a word, but not of these other words:
 # "nurse" is not "nursery", so a school nursery ad does not go to a person
 # who wants "staff nurse". If the wanted job also has the longer word
-# ("nursery nurse"), "nurse" still finds "nursery", as before.
-NOT_AFTER = {"nurse": "ry|ries"}
+# ("nursery nurse"), "nurse" still finds "nursery", as before. The others:
+# "design" is not "designated" ("Designated Safeguarding Lead" is in many
+# school ads), "account" is not "accountable", "product" is not
+# "production" or "productivity", "mechanic" is not "mechanical", and
+# "nursey" is a typo of "nursery". Not "office" and "officer": an
+# "Administration Officer" is a good ad for "office administrator".
+NOT_AFTER = {"nurse": "ry|ries|y", "design": "at", "account": "ab", "product": "ion|iv", "mechanic": "al"}
 
 
 def _hit(word, text, also=()):
