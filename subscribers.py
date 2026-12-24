@@ -2287,7 +2287,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
 <!-- Outlook for Windows ignores max-width on a div, so it gets a fixed-width table. -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{C['bg']}" lang="en-GB" dir="ltr"><tr><td style="padding:28px 16px">
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-<div style="max-width:600px;margin:0 auto">
+<div style="max-width:600px;margin:0 auto;overflow-wrap:anywhere;word-break:break-word">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:600 13px {M};color:{C['accent']};border-top:3px solid {C['btn']};padding-top:16px">{escape(st['brand_name'])}</td></tr></table>
   <h1 style="font:600 28px/1.2 {F};color:{C['head']};margin:16px 0 8px">{hi}, {n} job ad{'s' if n != 1 else ''} for&nbsp;you</h1>
   <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 20px">{what} · {where}.{' The best job ads are at the top.' if n > 1 else ''}</p>
