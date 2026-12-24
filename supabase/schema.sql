@@ -200,15 +200,18 @@ declare
   -- "the link below" is true in both parts: a button in HTML, a link in text.
   v_line  text := case when p_is_update
                        then 'Someone asked to change the settings for your job emails. If this was you, open the link below. Then press Confirm on that page to apply the new settings.'
-                       else 'Open the link below. Then press Confirm on that page. After that, I check for new job ads at my next run, then on the days you chose. I email you only when I find new job ads that fit your settings.' end;
+                       else 'Open the link below. Then press Confirm on that page. After that, I search for new job ads the next time my daily search runs, early in the morning (UK time). Then I search on the days that you chose. I email you only when I find new job ads that fit your settings.' end;
   -- The button only opens the page; the person confirms there.
   v_btn   text := 'Open the confirmation page';
   v_foot  text := case when p_is_update
                        then 'The link works for 7 days. If you did not ask for this, ignore this email. Your current settings stay as they are.'
-                       else 'The link works for 7 days. If you did not ask for this, ignore this email. Nothing happens, and I delete the details after 7 days.' end;
+                       else 'The link works for 7 days. If you did not ask for this, ignore this email. Nothing happens. I delete your email address and settings after 7 days.' end;
   v_html  text;
   v_text  text;
 begin
+  -- The link also shows as text under the button: some email apps turn off
+  -- buttons (Outlook in its Junk folder), and confirm.html tells people to
+  -- copy the whole link.
   -- Tables, not divs, for the width and the button: Outlook for Windows
   -- ignores max-width, and padding on a link. %7$s is the inbox preview text.
   -- "light only" stops the Gmail apps' dark mode from changing the colours.
@@ -234,6 +237,8 @@ begin
       <td bgcolor="#2f7350" style="border-radius:8px;border-bottom:4px solid #1c4a33;mso-padding-alt:12px 24px">
         <a href="%4$s" style="display:inline-block;padding:12px 24px;color:#f4f7f5;font:600 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
       </td></tr></table>
+    <p style="font:15px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#97a59d;margin:16px 0 0">If the button does not work, copy this link into your browser:<br>
+      <a href="%4$s" style="color:#d5ddd8;text-decoration:underline;word-break:break-all">%4$s</a></p>
     <p style="font:15px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#97a59d;margin:32px 0 0">%6$s</p>
   </div>
 <!--[if mso]></td></tr></table><![endif]-->
