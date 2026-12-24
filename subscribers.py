@@ -1070,6 +1070,9 @@ def title_share(phrase, title):
     for words, text in ((_words(phrase), title), (_words(joined(norm(phrase))), joined(title))):
         if words:
             best = max(best, sum(1 for w in words if _hit(w, text, words)) / len(words))
+    words = _words(phrase)
+    if words and all(_title_hit(w, title, words) for w in words):   # "maths teacher" in "Teacher of Mathematics"
+        best = 1
     return best
 
 
@@ -1231,6 +1234,20 @@ def _hit(word, text, also=()):
     if word in ("internship", "apprenticeship"):   # also finds "Intern", "Apprentice"
         word, end = word[:-4], r"(?:s|ships?)?(?!\w)"
     return re.search(rf"(?<!\w){re.escape(word)}{end}", text) is not None
+
+
+# A school subject with 2 names in job titles: "Teacher of Mathematics" and
+# "Mathematics Teacher" are "maths teacher" jobs, and "Maths Teacher" is a
+# "mathematics teacher" job. Only in a title, and only when the title then
+# has all the wanted words: "Head of Mathematics" is not a close match for
+# "maths teacher", and "Teacher of Mathematics" is not one for "head of maths".
+SAME_IN_TITLE = {"maths": "mathematics", "math": "mathematics", "mathematics": "maths?"}
+
+
+def _title_hit(word, title, also=()):
+    """_hit(), or the other name in SAME_IN_TITLE as a whole word."""
+    return _hit(word, title, also) or (
+        word in SAME_IN_TITLE and re.search(rf"(?<!\w)(?:{SAME_IN_TITLE[word]})(?!\w)", title) is not None)
 
 
 # "it" and "hr" are also everyday words ("it is", "37.5 hrs"), so they count
@@ -1548,7 +1565,8 @@ def score(job, prefs):
         # Only for a full match: as 2 words, "assistant" alone is half of
         # "health care assistant", so any "Assistant" would be a close match.
         jwords = _words(joined(norm(phrase)))
-        if share == 1 or (jwords and all(in_title(w, jtitle) for w in jwords)):
+        same = all(in_title(w) or w in SAME_IN_TITLE and _title_hit(w, title, words) for w in words)
+        if share == 1 or same or (jwords and all(in_title(w, jtitle) for w in jwords)):
             best = max(best, 45)
         elif share >= 0.5 and all(in_title(w) or in_desc(w) for w in words):   # "Data Engineer"
             best = max(best, 28)                                         # is not a "data analyst" job
