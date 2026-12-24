@@ -36,23 +36,6 @@
    "check": "search"
   },
   {
-   "id": "microsoft-virtual-training-days",
-   "fields": [
-    "cloud"
-   ],
-   "title": "Microsoft Virtual Training Days",
-   "cost": "Free event, then 50% off 1 exam",
-   "who": "Anyone who completes a training day",
-   "what": "Attend a free online Microsoft training day. Then you get 50% off the Fundamentals exam that the event names.",
-   "url": "https://www.microsoft.com/en-us/events/category/microsoft-virtual-training-days",
-   "nations": [
-    "uk"
-   ],
-   "checked": "2026-12-24",
-   "ends": "no end date shown",
-   "check": "search"
-  },
-  {
    "id": "microsoft-learn",
    "fields": [
     "it_support",
@@ -176,8 +159,7 @@
   {
    "id": "github-student-developer-pack",
    "fields": [
-    "software",
-    "students"
+    "software"
    ],
    "title": "GitHub Student Developer Pack",
    "cost": "Free",
@@ -187,30 +169,12 @@
    "nations": [
     "uk"
    ],
+   "situations": [
+    "student"
+   ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
    "check": "opened (official source files)"
-  },
-  {
-   "id": "skills-bootcamps",
-   "fields": [
-    "all",
-    "software",
-    "marketing_creative",
-    "trades_construction",
-    "engineering"
-   ],
-   "title": "Skills Bootcamps",
-   "cost": "Free",
-   "who": "Adults in England",
-   "what": "Free courses of up to 16 weeks in skills that employers need, such as digital, construction and green skills. Find a provider near you.",
-   "url": "https://www.gov.uk/government/publications/skills-bootcamps-training-providers",
-   "nations": [
-    "england"
-   ],
-   "checked": "2026-12-24",
-   "ends": "no end date shown",
-   "check": "opened"
   },
   {
    "id": "free-courses-for-jobs",
@@ -253,11 +217,17 @@
    ],
    "title": "Find an apprenticeship",
    "cost": "Paid job with study",
-   "who": "Age 16 or over in England, not in full-time education",
+   "who": "Age 16 or over in England, not in education (full or part-time)",
    "what": "An apprenticeship is a paid job with study. You can start one even if you already have a degree.",
    "url": "https://www.gov.uk/apply-apprenticeship",
    "nations": [
     "england"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
    ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
@@ -364,7 +334,7 @@
    "fields": [
     "science",
     "engineering",
-    "students"
+    "data"
    ],
    "title": "Government research placement year",
    "cost": "Paid, about £25,000 (£28,000 in London)",
@@ -373,6 +343,9 @@
    "url": "https://www.gov.uk/guidance/government-operational-research-service-sandwich-student-scheme",
    "nations": [
     "uk"
+   ],
+   "situations": [
+    "student"
    ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
@@ -391,6 +364,9 @@
    "nations": [
     "england"
    ],
+   "situations": [
+    "student"
+   ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
    "check": "opened"
@@ -407,6 +383,9 @@
    "url": "https://www.nhsbsa.nhs.uk/social-work-bursary-swb",
    "nations": [
     "england"
+   ],
+   "situations": [
+    "student"
    ],
    "checked": "2026-12-24",
    "ends": "2027-03-21",
@@ -493,6 +472,12 @@
    "nations": [
     "england"
    ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
    "check": "opened"
@@ -518,6 +503,12 @@
    "url": "https://www.civil-service-careers.gov.uk/apprenticeships/",
    "nations": [
     "uk"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
    ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
@@ -554,6 +545,12 @@
     "england",
     "wales"
    ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
    "check": "opened"
@@ -571,6 +568,7 @@
    "nations": [
     "england"
    ],
+   "only_for_teachers": true,
    "checked": "2026-12-24",
    "ends": "2027-05-31",
    "check": "opened"
@@ -588,6 +586,7 @@
    "nations": [
     "england"
    ],
+   "only_for_teachers": true,
    "checked": "2026-12-24",
    "ends": "2027-05-31",
    "check": "opened"
@@ -605,6 +604,7 @@
    "nations": [
     "england"
    ],
+   "only_for_teachers": true,
    "checked": "2026-12-24",
    "ends": "no end date shown",
    "check": "opened"
@@ -644,6 +644,12 @@
     "england",
     "wales"
    ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
    "check": "opened"
@@ -656,11 +662,24 @@
    ],
    "title": "Social research degree apprenticeship",
    "cost": "Paid job with study (no degree fees)",
-   "who": "People in England with 5 GCSEs, including maths and English at grade 4, and 96 UCAS points or more",
+   "who": "People in England with no degree, with 5 GCSEs, including maths and English at grade 4, and 96 UCAS points or more",
    "what": "Work as a government social researcher 4 days a week and study online for a degree on the fifth. Applications usually open each January.",
    "url": "https://www.gov.uk/guidance/government-social-research-degree-apprenticeship-programme",
    "nations": [
     "england"
+   ],
+   "situations": [
+    "student",
+    "working",
+    "between",
+    "career_change",
+    "other"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
    ],
    "checked": "2026-12-24",
    "ends": "no end date shown",
@@ -680,6 +699,12 @@
    "url": "https://www.gov.uk/guidance/become-an-apprentice-at-dstl",
    "nations": [
     "england"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
    ],
    "checked": "2026-12-24",
    "ends": "no end date shown",

@@ -754,7 +754,12 @@ them. Every 3 months or so:
    `nations` is `uk`, or any of `england`, `scotland`, `wales` and
    `northern ireland`; if it is not `uk`, name the nations in `who`.
    `situations` (optional) limits the tip to people who chose `student`,
-   `graduate`, `working`, `between`, `career_change` or `other`. `ends` is
+   `graduate`, `working`, `between`, `career_change` or `other` ("Prefer
+   not to say" is `other`). `levels` (optional) limits it to people who
+   chose one of these levels: `any`, `intern`, `entry`, `junior`, `mid`,
+   `senior` (the apprenticeships do not go to people who want mid or senior
+   jobs). `"only_for_teachers": true` (optional) sends it only to people
+   who want a teacher or lecturer job, not a teaching assistant. `ends` is
    `YYYY-MM-DD` (the tip goes out until that day) or `no end date shown`.
    `check` is `opened`, `opened (official source files)` or `search` (only
    a note for you: the code does not read it). Every other field must be
