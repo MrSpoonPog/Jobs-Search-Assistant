@@ -247,6 +247,9 @@ details.more .inner { margin-top: 20px; padding-left: 20px; border-left: 2px sol
 .btn:hover { background: var(--btn-hover); text-decoration: none; color: var(--btn-ink); }
 .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-edge); }
 .btn[disabled], .btn[aria-disabled="true"] { background: var(--btn-edge); cursor: progress; transform: none; }
+/* Confirm page: "Back to the home page" and the one-time unsubscribe link get
+   a 44px tall tap area. The negative margin keeps the layout. */
+#ok > p > a[href="./"], #leave { display: inline-block; padding-block: 10px; margin-block: -10px; }
 /* "Send the form again": a 44px tap target on phones */
 .done a { padding-block: 11px; }
 

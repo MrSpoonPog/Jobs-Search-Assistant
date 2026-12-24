@@ -14,14 +14,19 @@
   if (!t) return show("cut");
 
   // Nothing happens until the person presses the button.
+  let busy = false, lost = false;
   async function confirm(e) {
+    if (busy) return;
+    busy = true;
+    // aria-disabled, not disabled: a disabled button loses focus.
     const btn = e.currentTarget, label = btn.textContent;
-    btn.disabled = true;
+    btn.setAttribute("aria-disabled", "true");
     btn.textContent = "Confirming…";
     try {
       await send();
     } finally {
-      btn.disabled = false;
+      busy = false;
+      btn.removeAttribute("aria-disabled");
       btn.textContent = label;
     }
   }
@@ -36,7 +41,12 @@
     }
     try {
       const res = await JSA.rpc("confirm_subscription", { p_token: t });
-      if (!res.ok) return show("bad");
+      if (!res.ok) {
+        // An earlier try may have reached the server and used the link.
+        if (lost) document.querySelector("#bad p").textContent =
+          "It is possible that your earlier try worked: the link works only once. If you get job emails, you are signed up. If not, send the form again to get a new link.";
+        return show("bad");
+      }
       const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
       if (res.first_name) document.getElementById("ok-title").textContent = "Confirmed. Thank you, " + res.first_name;
       if (often) document.getElementById("ok-text").textContent =
@@ -50,6 +60,7 @@
     } catch (e) {
       // A failed request is not a dead link: the link can still work.
       const h = document.querySelector("#fail h1"), p = document.querySelector("#fail p");
+      if (!/^(offline|http_)/.test(e.message)) lost = true;   // no answer: it may have worked
       if (e.message === "offline") {
         h.textContent = "No internet connection";
         p.textContent = "Your link can still work. Connect to the internet. Then press Try again.";
