@@ -70,8 +70,10 @@
     if (e.target.getAttribute("aria-invalid") === "true") clearError();
   });
 
+  let sending = false;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (sending) return;   // a second tap while the first send waits
     clearError();
     const f = form.elements;
 
@@ -81,20 +83,21 @@
     if (!/^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(email)) {
       return showError(MESSAGES.invalid_email, f.email);
     }
-    // The same rule as the database: every job email shows the first name.
-    if (/[0-9@\/:.<>]/.test(f.first_name.value)) {
-      return showError("Do not use numbers or the characters @ / : . < > in your first name.", f.first_name);
-    }
     if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
     // The same split as subscribers.py: only the first 3 jobs are searched.
     if (f.wants.value.split(/[,;\/\n]| or /).filter((w) => w.trim().length > 1).length > 3) {
       return showError("Enter 3 jobs or fewer. Then try again.", f.wants);
     }
+    // The same rule as the database: every job email shows the first name.
+    // After the job check: the errors come in the order of the fields.
+    if (/[0-9@\/:.<>]/.test(f.first_name.value)) {
+      return showError("Do not use numbers or the characters @ / : . < > in your first name.", f.first_name);
+    }
     // The same split and limits as subscribers.py: 5 words, 30 characters each.
     const leaveOut = f.exclude.value.split(/[,;\n]/).map((w) => w.trim().replace(/\s+/g, " "))
       .filter((w) => w.length > 1);
     if (leaveOut.length > 5) {
-      return showError("Enter 5 words or fewer. Then try again.", f.exclude);
+      return showError("Enter 5 or fewer, with a comma between them. Then try again.", f.exclude);
     }
     if (leaveOut.some((w) => w.length > 30)) {
       return showError("Use 30 characters or fewer for each word or phrase. Then try again.", f.exclude);
@@ -107,6 +110,11 @@
     // "25" means 25k; 100 to 999 is likely a day rate: keep it, so it filters nothing
     if (m && (m[2] || salary < 100)) salary = salary * 1000;
     salary = Math.round(salary);
+    // subscribers.py ignores 500000 or more, and text with no number gives
+    // NaN: say so, or the person thinks that the filter is on.
+    if (f.min_salary.value.trim() && !(salary > 0 && salary < 500000)) {
+      return showError("Enter your lowest salary for 1 year as a number, like 25000 or 25k.", f.min_salary);
+    }
     const prefs = {
       first_name: f.first_name.value.trim().slice(0, 40),
       situation: f.situation.value,
@@ -130,7 +138,10 @@
       return;
     }
 
-    btn.disabled = true;
+    // aria-disabled, not disabled: a disabled button loses focus, so a
+    // screen reader would not read "Sending…".
+    sending = true;
+    btn.setAttribute("aria-disabled", "true");
     btn.textContent = "Sending…";
     try {
       const res = await JSA.rpc("subscribe", { p_email: email, p_prefs: prefs, p_website: f.website.value });
@@ -153,9 +164,11 @@
       showError(MESSAGES[ex.message] || "Something went wrong on my side. Try again in a minute.",
                 ex.message === "invalid_email" ? f.email : null);
     } finally {
-      btn.disabled = false;
+      sending = false;
+      btn.removeAttribute("aria-disabled");
       btn.textContent = "Send me job ads";
-      // A disabled button loses focus. Keep it on a field that has the error.
+      // Focus on the button, near the message under it, unless the email
+      // field has the error.
       if (!form.hidden && document.activeElement !== f.email) btn.focus();
     }
   });
