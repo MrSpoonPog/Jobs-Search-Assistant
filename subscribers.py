@@ -1818,13 +1818,55 @@ def town(job):
     return "" if loc in HIDE else re.sub(r"[^a-z0-9]", "", norm(loc.split(",")[0]))
 
 
+# A postcode or only its first half: "LS9 7TF", "DY12LZ", "LS9" -> "LS9", "DY1".
+# Not POSTCODE (above): place lookup needs that one.
+DISTRICT_RX = re.compile(r"([A-Z]{1,2}[0-9][A-Z0-9]?) ?(?:[0-9][A-Z]{2})?")
+PAY_GAP = 1.25
+
+
+def districts(job):
+    """The first halves of the ad's postcodes. Teaching Vacancies gives 1
+    postcode, NHS Jobs 1 for each place, Adzuna and Reed none."""
+    codes = [job.get("postcode")] + list(job.get("postcodes") or [])
+    found = (DISTRICT_RX.fullmatch(re.sub(r"\s+", " ", str(c or "")).strip().upper()) for c in codes)
+    return {m.group(1) for m in found if m}
+
+
+def pay_band(job):
+    """("hour" or "year", lowest, highest), or None: no pay, or a figure that
+    is neither £5 to £60 (an hour) nor £5,000 or more (a year)."""
+    nums = [x for x in (job.get("salary_min"), job.get("salary_max"))
+            if isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0]
+    low, top = (min(nums), max(nums)) if nums else (0, 0)
+    return ("hour", low, top) if 5 <= low and top <= 60 else ("year", low, top) if low >= 5000 else None
+
+
+def other_post(a, b):
+    """2 ads with one title and employer that show 2 posts: both give postcodes
+    and they share no first half (2 schools called "Trinity Church of England
+    First School", BH31 and BA11), or both give a pay in one unit and the low
+    end of the higher pay is more than 25% above the top of the other pay
+    (£13,308 and £19,223 at one school: other hours). A range and 1 figure
+    compare the same way. 25% leaves room for 2 copies of one ad: rounding,
+    "up to", or a yearly figure from 35 or 40 hours a week (14%). With no
+    postcode or no pay on one ad, that test is not used: the ads stay joined.
+    The place name is not used: boards name one place in other ways."""
+    da, db = districts(a), districts(b)
+    if da and db and not da & db:
+        return True
+    pa, pb = pay_band(a), pay_band(b)
+    return bool(pa and pb and pa[0] == pb[0] and max(pa[1], pb[1]) > PAY_GAP * min(pa[2], pb[2]))
+
+
 def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
     """already: {job key: send time} for the last 90 days.
 
     Not sent again: the same link (90 days); the same title, company and town
     (90 days: a re-post); the same title and company anywhere (repost_days:
     the same ad on both boards, often with different place names). After
-    repost_days, the same job in another town is a new opening, so it is sent."""
+    repost_days, the same job in another town is a new opening, so it is sent.
+    In one email, 1 copy of each job, unless other_post() shows 2 posts. The
+    2nd post then only takes a free place: it pushes out no other ad."""
     cutoff = NOW - timedelta(days=repost_days)
 
     def recent(k):
@@ -1834,7 +1876,7 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
         return when is None or when >= cutoff
 
     COUNTS["ads found"] += len(found)
-    ranked, seen, seen_free = [], set(), {}
+    ranked, second, seen, seen_free = [], [], {}, {}
     for job in found:
         if not safe_url(job.get("url")):
             continue
@@ -1843,24 +1885,29 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
         place = f"p:{dup}@{town(job)}"
         old = old_role_key(job)
         free = order_free_key(job)
-        if (key in already or place in already or recent(dup) or dup in seen
-                or (free and any(same_job(free, f) for f in seen_free.get(free[0], ())))
+        if (key in already or place in already or recent(dup)
+                or any(not other_post(job, j) for j in seen.get(dup, ()))
+                or (free and any(same_job(free, f) and not other_post(job, j) for f, j in seen_free.get(free[0], ())))
                 or recent(old) or f"p:{old}@{town(job)}" in already):
             continue
+        later = dup in seen or bool(free and any(same_job(free, f) for f, _ in seen_free.get(free[0], ())))
         COUNTS["ads new"] += 1
         pts, why = score(job, prefs)
         if pts is None or pts < min_score:
             COUNTS[f"not a fit: {why}" if pts is None else "ads low score"] += 1
             continue
-        seen.add(dup)
+        seen.setdefault(dup, []).append(job)
         if free:
-            seen_free.setdefault(free[0], []).append(free)
-        ranked.append({**job, "score": pts, "why": why, "key": key, "dup": dup, "place": place})
+            seen_free.setdefault(free[0], []).append((free, job))
+        (second if later else ranked).append({**job, "score": pts, "why": why, "key": key, "dup": dup, "place": place})
     # Best score first. With the same score, an ad in the person's own place
     # goes first (it is nearer than one found by distance), then the newest.
-    ranked.sort(key=lambda j: (j["score"], in_place(j, prefs), j.get("posted") or ""), reverse=True)
-    COUNTS["ads picked"] += min(len(ranked), limit)
-    return ranked[:limit]
+    order = lambda j: (j["score"], in_place(j, prefs), j.get("posted") or "")
+    ranked.sort(key=order, reverse=True)
+    second.sort(key=order, reverse=True)
+    picked = sorted(ranked[:limit] + second[:max(0, limit - len(ranked))], key=order, reverse=True)
+    COUNTS["ads picked"] += len(picked)
+    return picked
 
 
 # ----------------------------------------------------------------------------
