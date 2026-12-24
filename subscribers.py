@@ -332,7 +332,7 @@ def place_text(prefs):
     """Where, as the email says it."""
     if prefs.get("remote_only"):
         return "remote work only"
-    return (prefs["location"] or "anywhere in the UK") + (" and remote" if prefs["remote"] else "")
+    return (prefs["location"] or "anywhere in the UK") + (" or remote" if prefs["remote"] else "")
 
 
 def clean_prefs(p):
@@ -1836,7 +1836,7 @@ def render(jobs, prefs, manage_url, st, email=""):
             # A closing date in 7 days or less is in bold, in the brightest text
             # colour: weight, not colour, shows that it matters.
             # "&nbsp;·" keeps the dot at the end of a line, not at the start of the next.
-            meta += ("&nbsp;· " if meta else "") + f'<strong style="color:{C["strong"]};white-space:nowrap">{ends}</strong>'
+            meta += ("&nbsp;· " if meta else "") + f'<strong style="font-weight:600;color:{C["strong"]};white-space:nowrap">{ends}</strong>'
         new = (f'<span style="font:600 13px {F};color:{C["accent"]}">New</span>&nbsp; '
                if days is not None and days <= 2 else "")
         # The pay and the job type each stay on one line.
@@ -1844,15 +1844,15 @@ def render(jobs, prefs, manage_url, st, email=""):
                          for w in reasons(j))
         url = escape(j["url"], quote=True)
         name, home = CREDIT.get(j.get("source"), ("", ""))
-        credit = (f' · <a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">'
+        credit = (f'&nbsp;· <a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">'
                   f'{name}</a>' if name else "")
         # The title is a heading, so a screen reader can jump from job to job,
         # and each job's details come after its title, as in the plain text.
         rows.append(f"""
 <tr><td style="padding:20px 0;border-top:1px solid {C['rule']};word-wrap:break-word">
   <h2 style="margin:0;font:600 21px/1.3 {F};color:{C['head']}">{new}<a href="{url}" style="font:600 21px/1.3 {F};{title_link}">{escape(j['title'])}</a></h2>
-  <div style="font:17px/1.5 {F};color:{C['text']};margin-top:4px">{meta}{credit}</div>
-  <div style="font:400 15px/1.5 {F};color:{C['muted']};margin-top:4px">{why}</div>
+  <p style="font:17px/1.5 {F};color:{C['text']};margin:4px 0 0">{meta}{credit}</p>
+  <p style="font:400 15px/1.5 {F};color:{C['muted']};margin:4px 0 0">{why}</p>
 </td></tr>""")
 
     support = ""
@@ -1891,10 +1891,10 @@ def render(jobs, prefs, manage_url, st, email=""):
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{C['bg']}" lang="en-GB" dir="ltr"><tr><td style="padding:28px 16px">
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <div style="max-width:600px;margin:0 auto">
-  <div style="font:600 13px {M};color:{C['accent']};border-top:3px solid {C['btn']};padding-top:16px">{escape(st['brand_name'])}</div>
-  <h1 style="font:600 28px/1.2 {F};color:{C['head']};margin:16px 0 8px">{hi}, {n} job ad{'s' if n != 1 else ''} for you</h1>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:600 13px {M};color:{C['accent']};border-top:3px solid {C['btn']};padding-top:16px">{escape(st['brand_name'])}</td></tr></table>
+  <h1 style="font:600 28px/1.2 {F};color:{C['head']};margin:16px 0 8px">{hi}, {n} job ad{'s' if n != 1 else ''} for&nbsp;you</h1>
   <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 20px">{what} · {where}. The best job ads are at the top.</p>
-  <table role="presentation" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
   </p>{support}

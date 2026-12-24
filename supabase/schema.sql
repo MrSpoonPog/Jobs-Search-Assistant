@@ -196,11 +196,11 @@ as $$
 declare
   v_brand text := coalesce(private.setting('brand_name'), 'Low Noise');
   v_link  text := rtrim(private.setting('site_url'), '/') || '/confirm.html?token=' || p_token;
-  v_head  text := case when p_is_update then 'Confirm your new settings' else 'Confirm your email' end;
+  v_head  text := case when p_is_update then 'Confirm your new settings' else 'Confirm your email address' end;
   -- "the link below" is true in both parts: a button in HTML, a link in text.
   v_line  text := case when p_is_update
                        then 'Someone asked to change the settings for your job emails. If this was you, open the link below. Then press Confirm on that page to apply the new settings.'
-                       else 'Open the link below. Then press Confirm on that page. After that, if I find new job ads that fit your settings, I email them to you on the days you chose.' end;
+                       else 'Open the link below. Then press Confirm on that page. After that, I check for new job ads at my next run, then on the days you chose. I email you only when I find new job ads that fit your settings.' end;
   -- The button only opens the page; the person confirms there.
   v_btn   text := 'Open the confirmation page';
   v_foot  text := case when p_is_update
@@ -224,17 +224,17 @@ begin
 <title>%1$s</title></head>
 <body style="margin:0;padding:0;background:#121815">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%7$s%8$s</div>
-<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#121815" lang="en-GB" dir="ltr"><tr><td style="padding:32px 18px">
-<!--[if mso]><table role="presentation" width="560" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
-  <div style="max-width:560px;margin:0 auto">
-    <div style="font:700 13px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#7fc49a;border-top:3px solid #2f7350;padding-top:14px">%1$s</div>
-    <h1 style="font:800 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#eef2ef;margin:14px 0 10px">%2$s</h1>
-    <p style="font:19px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#d5ddd8;margin:0 0 26px">%3$s</p>
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#121815" lang="en-GB" dir="ltr"><tr><td style="padding:28px 16px">
+<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+  <div style="max-width:600px;margin:0 auto">
+    <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:600 13px 'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;color:#7fc49a;border-top:3px solid #2f7350;padding-top:16px">%1$s</td></tr></table>
+    <h1 style="font:600 28px/1.2 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#eef2ef;margin:16px 0 8px">%2$s</h1>
+    <p style="font:18px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#d5ddd8;margin:0 0 24px">%3$s</p>
     <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td bgcolor="#2f7350" style="border-radius:6px;border-bottom:4px solid #1c4a33;mso-padding-alt:15px 16px">
-        <a href="%4$s" style="display:inline-block;padding:15px 16px;color:#f4f7f5;font:700 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
+      <td bgcolor="#2f7350" style="border-radius:8px;border-bottom:4px solid #1c4a33;mso-padding-alt:12px 24px">
+        <a href="%4$s" style="display:inline-block;padding:12px 24px;color:#f4f7f5;font:600 18px 'Source Sans 3','Segoe UI',Arial,sans-serif;text-decoration:none">%5$s</a>
       </td></tr></table>
-    <p style="font:16px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#97a59d;margin:32px 0 0">%6$s</p>
+    <p style="font:15px/1.6 'Source Sans 3','Segoe UI',Arial,sans-serif;color:#97a59d;margin:32px 0 0">%6$s</p>
   </div>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
@@ -243,7 +243,7 @@ begin
     private.h(v_foot),
     private.h(case when p_is_update
                    then 'Confirm the change to the settings for your job emails. The link works for 7 days.'
-                   else 'Confirm your email to start your job emails. The link works for 7 days.' end),
+                   else 'Confirm your email address to start your job emails. The link works for 7 days.' end),
     -- filler after the preview text, so the inbox does not run on into the body
     repeat('&#847;&zwnj;&nbsp;', 40));
 
@@ -253,7 +253,7 @@ begin
   perform private.send_email(
     p_to,
     case when p_is_update then 'Confirm the new settings for your job emails'
-         else 'Confirm your email to start your job emails' end,
+         else 'Confirm your email address to start your job emails' end,
     v_html, v_text);
 end;
 $$;

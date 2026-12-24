@@ -24,15 +24,15 @@
     <main>
       <div class="intro">
         <h1><span class="line">Get the job ads that fit you.</span> <span class="line">Skip the rest.</span></h1>
-        <p class="lede">Tell me the job you want and where. On Mondays and Thursdays, or on the days you choose, I email you only the new job ads that fit, from <strong>Reed, Adzuna, NHS Jobs and GOV.UK job services</strong>.</p>
-        <p class="lede">It is free and has no advertising. Every job email has a link to stop them. I am one person, not a company, and I never sell your email.</p>
+        <p class="lede">Tell me the job you want and where. On Mondays and Thursdays, or on the days you choose, I email you only the new job ads that fit. I find them on <strong>Reed, Adzuna, NHS Jobs and GOV.UK job services</strong>.</p>
+        <p class="lede">It is free and has no advertising. Every job email has an unsubscribe link. I am one person, not a company, and I never sell your email address.</p>
       </div>
 
       <div class="signup" id="signup-area">
         <noscript><p class="notice warn show">This form works only with JavaScript. Allow JavaScript in your browser. Then open this page again.</p></noscript>
         <form id="signup" method="post" novalidate>
           <div class="field">
-            <label for="email">Your email</label>
+            <label for="email">Your email address</label>
             <input id="email" name="email" type="email" maxlength="254" autocomplete="email" spellcheck="false" required placeholder="you@example.com">
           </div>
           <div class="field">
@@ -134,7 +134,7 @@
 
           <div class="submit-row">
             <button class="btn" type="submit" id="submit">Send me job ads</button>
-            <p class="fine">I send a confirmation email first. Every job email has an unsubscribe link. One button press then stops the emails and deletes your details.</p>
+            <p class="fine">I send a confirmation email first. On the unsubscribe page, one button stops the emails and deletes your details from my database.</p>
           </div>
           <div class="notice error" id="error" role="alert"></div>
           <div class="notice warn" id="preview" role="status"></div>
@@ -156,7 +156,7 @@
         <p>You get one short email. The best job ads are at the top. Each job ad shows why I chose it.</p>
         <div class="sample-frame">
           <div class="sample-bar"><span>3 matching job ads near Manchester or remote</span><span>Mon 07:47</span></div>
-          <iframe src="sample-email.html" title="Example job email" loading="lazy" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" id="sample-frame"></iframe>
+          <iframe src="sample-email.html" title="Example job email" tabindex="-1" loading="lazy" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" id="sample-frame"></iframe>
         </div>
         <p class="caption">This is an example. The job ads and companies in it are not real.</p>
       </section>
@@ -211,7 +211,7 @@
     window.addEventListener("resize", size);
 
     const MESSAGES = {
-      invalid_email: "Enter your email address in the right format, like name@example.com.",
+      invalid_email: "Enter your email address in the correct format, like name@example.com.",
       invalid_prefs: "Tell me at least one job you want.",
       busy: "I have too many sign-ups at the moment. Try again in 1 hour. If you see this message again, try again tomorrow.",
       offline: "There is no internet connection. Connect to the internet. Then try again.",
@@ -273,7 +273,7 @@
       const leaveOut = f.exclude.value.split(/[,;\n]/).map((w) => w.trim().replace(/\s+/g, " "))
         .filter((w) => w.length > 1);
       if (leaveOut.length > 5) {
-        return showError("Enter no more than 5 words or phrases. Then try again.", f.exclude);
+        return showError("Enter 5 words or fewer. Then try again.", f.exclude);
       }
       if (leaveOut.some((w) => w.length > 30)) {
         return showError("Use 30 characters or fewer for each word or phrase. Then try again.", f.exclude);
