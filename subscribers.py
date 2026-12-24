@@ -415,6 +415,10 @@ def is_due(sub, prefs):
 # job search - one cached call per unique (phrase, place) across everyone
 # ----------------------------------------------------------------------------
 
+BOARD_NAMES = {"adzuna": "Adzuna", "reed": "Reed", "nhs": "NHS Jobs", "schools": "Teaching Vacancies",
+               "apprenticeships": "Find an apprenticeship"}
+
+
 class Searcher:
     def __init__(self, limit, max_days):
         self.cache = {}
@@ -446,13 +450,26 @@ class Searcher:
         key = (norm(phrase), norm(where), radius, remote)
         COUNTS["shared searches"] += key in self.cache
         if key not in self.cache:
-            found = [self._adzuna(phrase, where, radius, remote), self._reed(phrase, where, radius, remote),
-                     self._nhs(phrase, where, radius, remote), self._schools(phrase, where, radius, remote),
-                     self._apprentices(phrase, where, radius, remote)]
+            found = [self._ask(src, fn, phrase, where, radius, remote) for src, fn in (
+                ("adzuna", self._adzuna), ("reed", self._reed), ("nhs", self._nhs),
+                ("schools", self._schools), ("apprenticeships", self._apprentices))]
             self.cache[key] = ([j for f in found if f for j in f], any(f is not None for f in found))
         jobs, ok = self.cache[key]
         self.answered += ok
         return jobs
+
+    def _ask(self, src, fn, *args):
+        """One board's job ads. A board that sends an answer that cannot be
+        read (a web page in place of JSON, a list in place of an object) is
+        not used for the rest of this run. Before, the error stopped the
+        search for every person, so nobody got an email that day."""
+        try:
+            return fn(*args)
+        except Exception as e:                                   # noqa: BLE001
+            self.calls[src] = max(self.calls[src], self.limit)
+            print(f"  ! {BOARD_NAMES[src]} sent an answer that I cannot read ({type(e).__name__})"
+                  " - not used for the rest of this run")
+            return None
 
     def _adzuna(self, phrase, where, radius, remote):
         app_id, app_key = self.adzuna
@@ -2532,8 +2549,9 @@ def run_one(sub, db, searcher, st, args, who):
         # Not sent, so not checked: this person goes first on the next run.
         try:
             db.unmark_checked(sub["id"], sub.get("last_checked_at"))
-        except Exception:                                        # noqa: BLE001
-            pass
+        except Exception as e2:                                  # noqa: BLE001
+            # Then this person waits until their next send day.
+            print(f"  ! could not put {who} first for the next run: {type(e2).__name__}")
         if isinstance(e, SendLimit):
             raise
         print(f"  ! send failed for {who}: {safe(e)}")
@@ -2572,7 +2590,11 @@ def main():
 
     print(f"Run: {NOW:%Y-%m-%d %H:%M} UTC  subscribers{' (dry run)' if args.dry_run else ''}")
     if not args.dry_run:
-        db.cleanup()
+        try:
+            db.cleanup()
+        except Exception as e:                                   # noqa: BLE001
+            # The job emails still go. The next run deletes these rows.
+            print(f"  ! cleanup failed ({type(e).__name__}) - old rows stay until the next run")
 
     subs = db.active_subscribers()
     if args.only:
@@ -2618,7 +2640,10 @@ def main():
         print(f"  quality: no summary this time ({type(e).__name__})")   # counts never stop the run
     print(f"  sent {sent}, nothing new for {skipped}, failed {failed}, API calls "
           + " ".join(f"{src}={n}" for src, n in searcher.calls.items()))
+    # A failed run (red in GitHub Actions) makes GitHub email the owner. A
+    # day with failures and no email sent is not a normal day.
+    return 1 if failed and not sent else 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
