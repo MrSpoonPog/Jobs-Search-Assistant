@@ -291,15 +291,17 @@ It shows each address that it changed. If it shows no rows, check the address.
   "Headington Dental Practice"). The shorter name needs 2 words or more, so
   "Kings College" and "Kings College Hospital" stay apart.
 - **A weekly tip:** the first job email of each week can add 1 tip for the
-  kind of job that the person wants: a free course, work experience, a grant
-  or an exam discount (for example AWS Skill Builder for a cloud job, or
+  kind of job that the person wants: a free course, work experience, a paid
+  training job, a grant or an exam discount (for example AWS Skill Builder for a cloud job, or
   TryHackMe for a cyber security job). The kind of job comes from the words
   of each wanted job ("cloud engineer" is cloud, "staff nurse" is health).
-  Students, recent graduates, and people who chose an internship also get
+  A wanted job that names a teacher, lecturer or tutor gets only teaching
+  and office tips ("science teacher" is teaching). Students, recent graduates, and people who chose an internship also get
   tips for students. When no kind fits, the tip is one for any
-  job (for example Skills Bootcamps). A tip for 1 nation only goes only to
-  people in that nation; with no known place, a tip for England can go, and
-  its line says "England only". The tip changes each week. People can take
+  job (for example Skills Bootcamps). When a kind fits, a tip for any job
+  still takes 1 turn. A tip for 1 nation only goes only to people in that
+  nation; with no known place, a tip for England can go, and its "who" line
+  names the nations ("Adults in England"). The tip changes each week. People can take
   the **Tips** tick off in the form. Emails with no job ads are not sent, so
   a tip never comes alone.
 - **Changing settings:** they send the form again with the same email
@@ -396,7 +398,8 @@ assistant, HLTA, midday supervisor, cover supervisor, exam invigilator)
 stops school ads such as "Teaching Assistant" for a "care assistant" whose
 ad text says "pastoral care", or for an "admin assistant". Early years
 school ads ("EYFS Teaching Assistant") are childcare too, so they stay for
-nursery jobs. To add a kind of job, add a line to `JOB_FAMILIES`.
+nursery jobs. To add a kind of job, add a line to `JOB_FAMILIES` (this is
+for matching job ads; the kinds of job for tips are in "Updating the tips").
 
 "IT" and "HR" count only in capitals (or as "Human Resources"), because
 "it" and "hrs" are in almost every ad text: before, "IT support" found any
@@ -715,7 +718,8 @@ them. Every 3 months or so:
 
 1. Open each tip's page. If the offer still exists and the cost and the
    "who" line are still true, change `checked` to today's date
-   (`YYYY-MM-DD`). If not, correct the tip or delete it.
+   (`YYYY-MM-DD`) and `check` to `opened`. If not, correct the tip or
+   delete it.
 2. To add a tip, copy one and change every field. Use the provider's own
    page, never a referral or paid link. `fields` are the kinds of job
    (`cloud`, `cyber`, `it_support`, `software`, `data`, `healthcare`,
@@ -723,8 +727,17 @@ them. Every 3 months or so:
    `trades_construction`, `engineering`, `hospitality_retail`,
    `marketing_creative`, `hr`, `law`, `science`), `students`, or `all`.
    `nations` is `uk`, or any of `england`, `scotland`, `wales` and
-   `northern ireland`. Keep `what` to 1 or 2 short sentences (25 words at
-   most) with no "!".
+   `northern ireland`; if it is not `uk`, name the nations in `who`.
+   `situations` (optional) limits the tip to people who chose `student`,
+   `graduate`, `working`, `between`, `career_change` or `other`. `ends` is
+   `YYYY-MM-DD` (the tip goes out until that day) or `no end date shown`.
+   `check` is `opened`, `opened (official source files)` or `search` (only
+   a note for you: the code does not read it). Every other field must be
+   filled, and `url` must start with `https://`. Keep `what` to 1 or 2
+   short sentences (25 words at most) and the title to 6 words, with no "!".
+   To add a kind of job for tips, add its words to `FIELD_WORDS` and its
+   name to `FIELD_NAME` in `subscribers.py`. Without a name, the email
+   says "A tip for any job" and the tips page has no group for it.
 3. Run `python subscribers.py --tips-page docs/tips.html` and
    `python subscribers.py --preview docs/sample-email.html`. Commit all
    3 files.

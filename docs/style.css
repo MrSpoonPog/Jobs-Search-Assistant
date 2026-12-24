@@ -131,6 +131,10 @@ section { padding: 48px 0; border-top: 1px solid var(--rule); }
 /* Small links get a 44px tall tap area. The negative margin keeps the layout. */
 .brand, .top nav a, footer a, details.more summary { padding-block: 10px; margin-block: -10px; }
 footer a { display: inline-block; }
+/* Wider tap areas on short links ("Tips"). The footer's " · " is narrow, so
+   its links take 3px more space each side, and no 2 tap areas overlap. */
+.top nav a { padding-inline: 8px; margin-inline: -8px; }
+footer a { padding-inline: 8px; margin-inline: -5px; }
 
 /* --- intro -------------------------------------------------------------- */
 
@@ -299,7 +303,7 @@ details.more .inner { margin-top: 20px; padding-left: 20px; border-left: 2px sol
 .tip-list li:last-child { border-bottom: 0; }
 .tip-list a { font-weight: 500; display: inline-block; padding-block: 10px; margin-block: -10px; }
 .prose .jump { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 1rem; }
-.jump a { display: inline-block; padding-block: 10px; }
+.jump a { display: inline-block; padding-block: 10px; min-width: 44px; text-align: center; }
 .prose h2[id] { scroll-margin-top: 24px; }
 .tip-meta { color: var(--muted); font-size: 1rem; }
 .points strong { display: block; color: var(--head); font-size: 1.375rem; font-weight: 500; margin-bottom: 4px; }

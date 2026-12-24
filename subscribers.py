@@ -1776,7 +1776,8 @@ FIELD_WORDS = {
                 r"(?:qa|test|automation) (?:engineer|tester|analyst)|software tester",
     "data": r"data(?! (?:entry|input|clerk|administrator|admin\w*|protection|cent(?:re|er)))|database\w*|"
             r"business intelligence|bi (?:analyst|developer)|machine learning|ml engineer|"
-            r"ai engineer|statistic\w*|insight\w* analyst|reporting analyst|analytics",
+            r"ai engineer|statistic\w*|insight\w* analyst|reporting analyst|analytics|"
+            r"(?:social|operational) research\w*|research (?:officer|analyst)",
     "healthcare": r"(?<!vet )(?<!veterinary )(?<!nursery )nurs(?!er(?:y|ies))\w*|midwi\w*|paramedic|physio\w*|"
                   r"radiograph\w*|pharmac\w*|phlebotom\w*|"
                   r"health ?care|hca|clinical|hospital|nhs|doctor|dental|dentist|medical|"
@@ -2326,7 +2327,7 @@ PAGE_HEAD = """<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tips for your next job - Low Noise</title>
-  <meta name="description" content="Free courses, work experience, grants and exam discounts for many kinds of job in the UK, on the providers' own pages.">
+  <meta name="description" content="Free courses, work experience, paid training jobs, grants and exam discounts for many kinds of job in the UK, on the providers' own pages.">
   <meta name="theme-color" content="#121815">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
@@ -2363,8 +2364,9 @@ def tips_page(path):
     newest = max((_tip_date(t["checked"]) for t in tips), default=None)
     out = [PAGE_HEAD,
            "        <h1>Tips for your next job</h1>\n",
-           "        <p>Free courses, work experience, grants and exam discounts, on the providers' own pages. "
-           "The job email can add 1 tip a week for the job that you want.</p>\n",
+           "        <p>Free courses, work experience, paid training jobs, grants and exam discounts, "
+           "on the providers' own pages. The job email can add 1 tip a week for the job that you want. "
+           "A tip can be in more than 1 group.</p>\n",
            f"        <p>I checked each tip on the date that it shows{f' (the newest on {newest.day} {newest:%B %Y})' if newest else ''}. "
            "Offers can change, so read the page first. I get nothing for these links, "
            "and I do not work with these providers.</p>\n"]
