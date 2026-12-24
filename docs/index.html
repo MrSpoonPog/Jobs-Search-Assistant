@@ -95,7 +95,7 @@
               <!-- 160: 5 words of up to 30 characters, with ", " between them -->
               <div class="field">
                 <label for="exclude">Leave out job ads with these words <span class="hint">(up to 5, with commas; I check only the job title)</span></label>
-                <input id="exclude" name="exclude" type="text" maxlength="160" placeholder="sales, agency, night shifts">
+                <input id="exclude" name="exclude" type="text" maxlength="160" placeholder="sales, agency">
               </div>
               <div class="field">
                 <label for="min_salary">Lowest salary, per year</label>
@@ -163,7 +163,7 @@
         <p>You get one short email. The best job ads are at the top. Each job ad shows why I chose it. Once a week, I can also add 1 tip for the job you want, such as a free course or an exam discount (<a href="tips.html">see all tips</a>).</p>
         <div class="sample-frame">
           <div class="sample-bar"><span>3 matching job ads near Manchester or remote</span><span>Mon 07:47</span></div>
-          <iframe src="sample-email.html" title="Example job email" tabindex="-1" loading="lazy" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" id="sample-frame"></iframe>
+          <iframe src="sample-email.html" title="Example job email" loading="lazy" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" id="sample-frame"></iframe>
         </div>
         <p class="caption">This is an example. The job ads and companies in it are not real.</p>
       </section>
@@ -214,7 +214,11 @@
     const size = () => {
       try { frame.style.height = frame.contentDocument.body.scrollHeight + "px"; } catch (e) {}
     };
-    frame.addEventListener("load", size);
+    frame.addEventListener("load", () => {
+      size();
+      // Again when the content changes height (larger text or text spacing).
+      try { new ResizeObserver(size).observe(frame.contentDocument.body); } catch (e) {}
+    });
     window.addEventListener("resize", size);
 
     const MESSAGES = {
