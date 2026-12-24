@@ -2342,7 +2342,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
             also = (f'\n  <p style="font:17px/1.5 {F};color:{C["text"]};margin:4px 0 0">'
                     f'{escape(more_text(more, j))}: {places}</p>')
         name, home = CREDIT.get(j.get("source"), ("", ""))
-        credit = (f'&nbsp;· <a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">'
+        credit = (f'{"&nbsp;· " if meta else ""}<a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">'
                   f'{name}</a>' if name else "")
         # The title is a heading, so a screen reader can jump from job to job,
         # and each job's details come after its title, as in the plain text.
@@ -2431,16 +2431,21 @@ def render_text(jobs, prefs, manage_url, st, email="", tip=None):
     lines = [f"{hi}, {n} job ad{'s' if n != 1 else ''} for you",
              f"{', '.join(prefs['wants'])} - {where}." + (" The best job ads are at the top." if n > 1 else ""), ""]
     for j in jobs:
-        age = age_text(days_ago(j.get("posted")))
+        days = days_ago(j.get("posted"))
+        age = age_text(days)
         why = " · ".join(reasons(j))
-        # The ad's own link comes first under its title, before any credit link.
-        lines += [j["title"], f"  {j['url']}",
-                  "  " + " · ".join(x for x in (j["company"], j["location"], age, closes_text(j)) if x and x not in HIDE)]
+        meta = " · ".join(x for x in (j["company"], j["location"], age, closes_text(j)) if x and x not in HIDE)
+        # "New: " as in the HTML heading. The ad's own link comes first under
+        # its title, before any credit link.
+        lines += [("New: " if days is not None and days <= 2 else "") + j["title"], f"  {j['url']}"]
+        lines += [f"  {meta}"] if meta else []
         lines += [f"  {why}"] if why else []
-        if more := j.get("more"):
-            lines += [f"  {more_text(more, j)}:"] + [f"    {more_place(x, j)}: {x['url']}" for x in more]
+        # The credit before the "more" line, as in the HTML: after the list it
+        # reads as 1 more post ("NHS Jobs: https://www.jobs.nhs.uk").
         name, home = CREDIT.get(j.get("source"), ("", ""))
         lines += [f"  {name}: {home}"] if name else []
+        if more := j.get("more"):
+            lines += [f"  {more_text(more, j)}:"] + [f"    {more_place(x, j)}: {x['url']}" for x in more]
         lines += [""]
     site = st["site_url"].rstrip("/") + "/"
     lines += ["Apply early. Many employers read applications as they arrive.", ""]
@@ -2633,10 +2638,13 @@ def tips_page(path):
 # ----------------------------------------------------------------------------
 
 def safe(e):
-    """Error text for the public log, with any email address taken out."""
+    """Error text for the public log, with any email address and any id taken out."""
     # An address can hold an apostrophe (o'neil@...), so the part before @ may
     # too. Taking out a little more than the address is safe.
-    return re.sub(r"[^\s@\"<>]+@[^\s@\"'<>]+", "<email>", str(e))[:120]
+    text = re.sub(r"[^\s@\"<>]+@[^\s@\"'<>]+", "<email>", str(e))
+    # A Supabase error can name the person's row id ("Key (subscriber_id)=(...)").
+    text = re.sub(r"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<id>", text)
+    return text[:120]
 
 
 # Counts for the "quality:" lines at the end of the run log.
