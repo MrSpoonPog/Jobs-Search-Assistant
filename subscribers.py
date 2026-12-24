@@ -1061,11 +1061,36 @@ def miles(a, b):
     return 3958.8 * 2 * math.asin(math.sqrt(h))
 
 
+# Characters that can hide or turn text: line breaks and other control
+# characters, zero-width spaces and right-to-left marks. A job board's
+# "&#10;" could put a false line, such as a false unsubscribe link, into
+# the plain-text email. Not the zero-width joiner (U+200D): emoji use it.
+CONTROL = re.compile(r"[\x00-\x1f\x7f\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+# The longest title, company and place in an email. 12 very long titles made
+# the email longer than Gmail shows (about 102 KB), so the unsubscribe link
+# was hidden.
+CUT = {"title": 150, "company": 80, "location": 80}
+
+
+def safe_url(url):
+    """The link if it is an http or https link with no line break, quote,
+    angle bracket or backslash, else "". Not "javascript:" or "data:". A
+    plain space becomes %20, as a browser does."""
+    url = str(url or "").strip().replace(" ", "%20")
+    return url if re.fullmatch(r"(?i)https?://[^\s\"'<>\\]+", url) else ""
+
+
 def tidy(job):
     """fetch.clean() decodes only a few HTML codes. Decode the rest, so a title
-    shows "–" and not "&ndash;". render() escapes everything again."""
+    shows "–" and not "&ndash;". render() escapes everything again. Also
+    removes CONTROL characters, cuts long fields (CUT), and drops an unsafe
+    link (safe_url), so that pick_jobs() leaves the ad out."""
     for k in ("title", "company", "location", "desc"):
-        job[k] = unescape(job.get(k) or "")
+        text = re.sub(r"\s+", " ", CONTROL.sub(" ", unescape(job.get(k) or ""))).strip()
+        if k in CUT and len(text) > CUT[k]:
+            text = text[:CUT[k]].rsplit(" ", 1)[0].rstrip(" ,-–·") + "…"
+        job[k] = text
+    job["url"] = safe_url(job.get("url"))
     return job
 
 
@@ -1723,7 +1748,7 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
     COUNTS["ads found"] += len(found)
     ranked, seen, seen_free = [], set(), {}
     for job in found:
-        if not job.get("url"):
+        if not safe_url(job.get("url")):
             continue
         key = base.job_key(job)
         dup = same_role_key(job)
@@ -2063,8 +2088,10 @@ def reasons(job):
 
 
 def age_text(days):
-    """ "today", "1 day ago", "5 days ago", or "" when there is no date."""
-    return "" if days is None else "today" if days == 0 else f"{days} day{'s' if days != 1 else ''} ago"
+    """ "posted today", "posted 1 day ago", "posted 5 days ago", or "" when
+    there is no date. "posted", so that it is not read as the closing day."""
+    return ("" if days is None else "posted today" if days == 0
+            else f"posted {days} day{'s' if days != 1 else ''} ago")
 
 
 def closes_text(job):
@@ -2156,7 +2183,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
     # The inbox shows this after the subject. Without it, it shows the brand
     # and the heading again. The filler stops the body text from following it.
     top = jobs[0]
-    pre = escape(top["title"] + (f" at {top['company']}" if top["company"] not in HIDE else "")
+    pre = escape(top["title"] + (f" at {top['company']}" if top["company"] and top["company"] not in HIDE else "")
                  + (f", and {n - 1} more" if n > 1 else ""))
     # "light only" stops the Gmail apps' dark mode from changing these colours.
     # They ignore "dark". Every colour here is set, so the email stays dark.
@@ -2175,7 +2202,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
 <div style="max-width:600px;margin:0 auto">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="font:600 13px {M};color:{C['accent']};border-top:3px solid {C['btn']};padding-top:16px">{escape(st['brand_name'])}</td></tr></table>
   <h1 style="font:600 28px/1.2 {F};color:{C['head']};margin:16px 0 8px">{hi}, {n} job ad{'s' if n != 1 else ''} for&nbsp;you</h1>
-  <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 20px">{what} · {where}. The best job ads are at the top.</p>
+  <p style="font:17px/1.5 {F};color:{C['text']};margin:0 0 20px">{what} · {where}.{' The best job ads are at the top.' if n > 1 else ''}</p>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
@@ -2213,16 +2240,17 @@ def render_text(jobs, prefs, manage_url, st, email="", tip=None):
     hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
     where = place_text(prefs)
     lines = [f"{hi}, {n} job ad{'s' if n != 1 else ''} for you",
-             f"{', '.join(prefs['wants'])} - {where}. The best job ads are at the top.", ""]
+             f"{', '.join(prefs['wants'])} - {where}." + (" The best job ads are at the top." if n > 1 else ""), ""]
     for j in jobs:
         age = age_text(days_ago(j.get("posted")))
-        why = ", ".join(reasons(j))
-        lines += [j["title"], "  " + " - ".join(x for x in (j["company"], j["location"], age, closes_text(j))
-                                                if x and x not in HIDE)]
+        why = " · ".join(reasons(j))
+        # The ad's own link comes first under its title, before any credit link.
+        lines += [j["title"], f"  {j['url']}",
+                  "  " + " · ".join(x for x in (j["company"], j["location"], age, closes_text(j)) if x and x not in HIDE)]
         lines += [f"  {why}"] if why else []
         name, home = CREDIT.get(j.get("source"), ("", ""))
         lines += [f"  {name}: {home}"] if name else []
-        lines += [f"  {j['url']}", ""]
+        lines += [""]
     site = st["site_url"].rstrip("/") + "/"
     lines += ["Apply early. Many employers read applications as they arrive.", ""]
     if tip:
