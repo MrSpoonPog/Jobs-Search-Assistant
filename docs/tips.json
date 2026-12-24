@@ -523,6 +523,168 @@
    "checked": "2026-12-24",
    "ends": "no end date shown",
    "check": "opened"
+  },
+  {
+   "id": "gls-trainee-solicitor-scheme",
+   "fields": [
+    "law"
+   ],
+   "title": "Government legal trainee solicitor scheme",
+   "cost": "Paid trainee job",
+   "who": "People who want to qualify as a solicitor in a government legal team",
+   "what": "Train as a solicitor in a government department. Each department has its own SQE funding. The next round should open in April 2027.",
+   "url": "https://www.gov.uk/guidance/government-legal-service-gls-legal-trainee-scheme-how-to-apply",
+   "nations": [
+    "england",
+    "wales"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "fe-teacher-retention-payment",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Extra pay for new FE teachers",
+   "cost": "Free to claim: £2,000 to £6,000",
+   "who": "Further education teachers in England in their first 5 years who teach construction, chemistry, computing, engineering, maths or physics",
+   "what": "Claim a payment if you teach an eligible subject in further education. You can claim from 1 March to 31 May 2027.",
+   "url": "https://www.gov.uk/guidance/targeted-retention-incentive-payments-for-fe-teachers",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-24",
+   "ends": "2027-05-31",
+   "check": "opened"
+  },
+  {
+   "id": "school-teacher-retention-payment",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Extra pay for shortage subject teachers",
+   "cost": "Free to claim: £2,000 to £6,000",
+   "who": "Teachers in England in their first 5 years at an eligible state-funded secondary school, who teach chemistry, computing, maths or physics",
+   "what": "Claim a payment if you teach an eligible subject at an eligible school. You can claim from 1 March to 31 May 2027.",
+   "url": "https://www.gov.uk/guidance/targeted-retention-incentive-payments-for-school-teachers",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-24",
+   "ends": "2027-05-31",
+   "check": "opened"
+  },
+  {
+   "id": "npq-funding",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Funded national professional qualifications",
+   "cost": "Free if you can get funding",
+   "who": "Teachers and leaders in many state-funded schools and settings in England",
+   "what": "Take a national professional qualification, such as SENCO or leading teaching. If you can get funding, it pays the course fees.",
+   "url": "https://www.gov.uk/guidance/apply-for-a-national-professional-qualification-npq",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "nhs-bursary-medical-dental",
+   "fields": [
+    "healthcare"
+   ],
+   "title": "NHS Bursary for medicine and dentistry",
+   "cost": "Free: a grant, a bursary and help with fees",
+   "who": "Medical and dental students who normally live in England, on a 5 or 6 year course or a 3 or 4 year graduate entry course",
+   "what": "Get a £1,081 grant, a bursary that depends on income, and help with tuition fees. The page says which years it covers.",
+   "url": "https://www.nhsbsa.nhs.uk/nhs-bursary",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened",
+   "situations": [
+    "student"
+   ]
+  },
+  {
+   "id": "gors-data-science-apprenticeship",
+   "fields": [
+    "data",
+    "public_sector"
+   ],
+   "title": "Data science degree apprenticeship",
+   "cost": "Paid job from about £28,000 (£31,000 in London)",
+   "who": "School leavers and career changers with GCSE maths at grade 5, GCSE English at grade 4, and A levels at BBC including maths",
+   "what": "Earn a salary in a government analysis team while you study for a data science degree. Applications open each February.",
+   "url": "https://www.gov.uk/guidance/gors-level-6-data-science-apprenticeship",
+   "nations": [
+    "england",
+    "wales"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "gsr-degree-apprenticeship",
+   "fields": [
+    "data",
+    "public_sector"
+   ],
+   "title": "Social research degree apprenticeship",
+   "cost": "Paid job with a fee-free degree",
+   "who": "People with 5 GCSEs, including maths and English at grade 4, and 96 UCAS points or more",
+   "what": "Work as a government social researcher 4 days a week and study online for a degree on the fifth. Applications usually open each January.",
+   "url": "https://www.gov.uk/guidance/government-social-research-degree-apprenticeship-programme",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "dstl-apprenticeships",
+   "fields": [
+    "science",
+    "engineering",
+    "software"
+   ],
+   "title": "Science and engineering apprenticeships at Dstl",
+   "cost": "Paid apprenticeship (salary in each job ad)",
+   "who": "People aged 18 or over. Most places are near Salisbury or Fareham",
+   "what": "Train in science, engineering or software while you earn. Dstl advertises places on Civil Service Jobs from December to March.",
+   "url": "https://www.gov.uk/guidance/become-an-apprentice-at-dstl",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "cyber-direct-entry",
+   "fields": [
+    "cyber"
+   ],
+   "title": "Direct entry into military cyber roles",
+   "cost": "Paid job (over £40,000 to start, the page says)",
+   "who": "People with proven cyber skills. Formal qualifications are not always needed",
+   "what": "Join the armed forces straight into a cyber role, with shorter military training. You apply through the Royal Navy, Army or RAF.",
+   "url": "https://www.gov.uk/guidance/cyber-direct-entry-scheme",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened"
   }
  ]
 }

@@ -1765,49 +1765,84 @@ FIELD_WORDS = {
              r"soc analyst|penetration|pen ?test\w*|ethical hack\w*|infosec|threat|vulnerability|grc analyst",
     "cloud": r"cloud|aws|azure|gcp|google cloud|devops|dev ops|site reliability|sre|kubernetes|"
              r"platform engineer|infrastructure engineer|solutions? architect",
-    "it_support": r"it (?:support|technician|engineer|officer|analyst|apprentice\w*|assistant|helpdesk|help desk)|"
-                  r"ict (?:support|technician)|service desk|help ?desk|desktop (?:support|engineer)|"
+    "it_support": r"it (?:support|technician|engineer|officer|analyst|apprentice\w*|assistant|helpdesk|help desk|"
+                  r"manager|consultant|trainee|graduate|administrator|operations)|it$|"
+                  r"ict(?! teach\w*)|service desk|help ?desk|desktop (?:support|engineer)|tech support|"
+                  r"(?:computer|pc) (?:technician|support|repair\w*)|data cent(?:re|er)|"
                   r"(?:1st|2nd|3rd|first|second|third) line|network (?:engineer|technician|administrator)|"
                   r"system(?:s)? (?:administrator|admin)|sysadmin|technical support",
-    "software": r"software|developer|programmer|web dev\w*|front ?end|back ?end|full ?stack|coder|"
-                r"python|javascript|java|\.net|games? (?:developer|programmer)|app developer|"
+    "software": r"software|developer|programmer|web dev\w*|front ?end|back ?end|full ?stack|(?<!clinical )cod(?:er|ing)|"
+                r"python|javascript|java|\.net|games? (?:developer|programmer|tester)|app developer|"
                 r"(?:qa|test|automation) (?:engineer|tester|analyst)|software tester",
-    "data": r"data(?! entry)|business intelligence|bi (?:analyst|developer)|machine learning|ml engineer|"
+    "data": r"data(?! (?:entry|input|clerk|administrator|admin\w*|protection|cent(?:re|er)))|database\w*|"
+            r"business intelligence|bi (?:analyst|developer)|machine learning|ml engineer|"
             r"ai engineer|statistic\w*|insight\w* analyst|reporting analyst|analytics",
-    "healthcare": r"nurs\w*|midwi\w*|paramedic|physio\w*|radiograph\w*|pharmac\w*|phlebotom\w*|"
+    "healthcare": r"(?<!vet )(?<!veterinary )(?<!nursery )nurs(?!er(?:y|ies))\w*|midwi\w*|paramedic|physio\w*|"
+                  r"radiograph\w*|pharmac\w*|phlebotom\w*|"
                   r"health ?care|hca|clinical|hospital|nhs|doctor|dental|dentist|medical|"
-                  r"(?:occupational|speech and language|speech|physio|radio) ?therap\w*|optometr\w*|"
-                  r"(?:hospital )?porter|ward (?:clerk|host)",
-    "social_care": r"care (?:assistant|worker|home|coordinator|manager)|carer|support worker|social work\w*|"
-                   r"social care|domiciliary|residential (?:care|worker)|senior carer|personal assistant",
-    "teaching": r"teach\w*|tutor|lecturer|early years|nursery (?:nurse|practitioner|assistant)|"
-                r"childcare|child care|hlta|lsa|cover supervisor|education",
+                  r"(?:occupational|speech and language|speech|physio|radio) ?therap\w*|optometr\w*|optician\w*|"
+                  r"(?:ward|theatre|patient|mortuary) porter|ward (?:clerk|host)|"
+                  r"psycholog\w*|mental health|ambulance|"
+                  r"emergency care (?:assistant|support worker)|maternity support|"
+                  r"theatre (?:assistant|practitioner|support worker)|operating department|"
+                  r"physician\w*|(?<!tree )surgeon|gp|sonograph\w*|dietit\w*|dietic\w*|podiatr\w*|audiolog\w*",
+    "social_care": r"(?<!emergency )care (?:assistant|worker|home|coordinator|manager)|carer|"
+                   r"(?<!healthcare )(?<!clinical )(?<!maternity )(?<!theatre )(?<!learning )support worker|"
+                   r"social work\w*|social care|domiciliary|residential (?:care|worker)|senior carer|"
+                   r"personal assistant|homecare\w*|caregiver|reablement",
+    "teaching": r"(?:head|school)?teach\w*|tutor|lecturer|early years|nurser(?:y|ies)|"
+                r"childcare|child care|childminder|nann(?:y|ies)|daycare|hlta|lsa|cover supervisor|education|"
+                r"educator|senco|sendco|deputy head\w*|assistant head\w*|"
+                r"learning support (?:assistant|worker|practitioner)|classroom assistant|learning mentor|"
+                r"pgce|qts",
     "public_sector": r"civil serv\w*|government|council|policy (?:officer|adviser|advisor|analyst)|"
-                     r"executive officer|administrative officer|police|prison|probation|fire ?fighter|"
-                     r"dwp|hmrc|local authority",
-    "finance": r"accountan\w*|accounting|accounts (?:assistant|payable|receivable|clerk|administrator|officer)|"
+                     r"(?<!chief )executive officer|administrative officer|police|pcso|prison|probation|"
+                     r"fire ?fighter|dwp|hmrc|local authority|work coach|jobcentre|border force",
+    "finance": r"accountan\w*|accounting|(?<!key )accounts|"
                r"bookkeep\w*|finance|financial|payroll|audit\w*|tax|credit control\w*|"
-               r"(?:purchase|sales) ledger|actuar\w*|banking|bank (?:clerk|cashier|teller)|treasury",
-    "admin": r"admin\w*|receptionist|reception|office (?:assistant|manager|junior|administrator)|"
-             r"secretar\w*|data entry|clerk|coordinator|co ordinator|personal assistant|virtual assistant",
+               r"(?:purchase|sales) ledger|actuar\w*|banking|bank (?:clerk|cashier|teller)|treasury|"
+               r"aat|acca|cima|mortgage\w*|insurance|underwrit\w*|investment\w*",
+    "admin": r"(?<!system )(?<!systems )(?<!database )(?<!network )(?<!it )(?<!server )(?<!azure )admin\w*|"
+             r"receptionist|reception(?! (?:teach\w*|class|year))|"
+             r"(?<!post )(?<!box )office(?! cleaner| cleaning)|"
+             r"secretar\w*|data (?:entry|input)|clerk|coordinator|co ordinator|personal assistant|"
+             r"virtual assistant|executive assistant|pa|typist",
     "trades_construction": r"electrician|plumb\w*|carpent\w*|joiner\w*|bricklay\w*|construction|labourer|"
                            r"site (?:manager|supervisor|engineer)|plaster\w*|roof\w*|decorat\w*|scaffold\w*|"
-                           r"groundwork\w*|hvac|gas engineer|builder|tiler|multi ?trade|apprentice electrician",
+                           r"groundwork\w*|hvac|gas engineer|builder|tiler|multi ?trade|apprentice electrician|"
+                           r"(?:kitchen|bathroom) fitter|heating (?:engineer|technician)|"
+                           r"(?:quantity |building |land )?surveyor|handym[ae]n|glazier|"
+                           r"maintenance (?:operative|person|worker|assistant)|property maintenance",
     "engineering": r"mechanical|electrical engineer|civil engineer|structural engineer|manufactur\w*|cnc|"
                    r"machinist|weld\w*|fabricat\w*|maintenance (?:engineer|technician)|quality engineer|"
-                   r"engineering|aerospace|automotive|process engineer|design engineer",
-    "hospitality_retail": r"retail|shop|sales assistant|store|cashier|barista|chef|cook|kitchen|waiter|"
-                          r"waitress|waiting staff|bar (?:staff|person|tender)|bartender|hotel|hospitality|"
-                          r"housekeep\w*|customer service|front of house|catering",
-    "marketing_creative": r"marketing|social media|content|copywrit\w*|seo|digital|graphic design\w*|"
-                          r"designer|ux|ui|creative|video\w*|photograph\w*|communications|brand|"
-                          r"public relations|journalis\w*|editor",
+                   r"engineering|aerospace|automotive|process engineer|design engineer|"
+                   r"mechanics?|(?:motor )?vehicle technician|electronic\w*|"
+                   r"(?:marine|chemical|nuclear|rail|mechatronics?|controls?|instrumentation|field service|"
+                   r"service|graduate|trainee|apprentice|renewables?|wind turbine) engineer",
+    "hospitality_retail": r"retail|shop|sales assistant|store|cashier|barista|chef|cook|"
+                          r"kitchen(?! (?:fitter|designer|installer|planner))|waiter|"
+                          r"waitress|waiting staff|bar (?:staff|person|tender|work\w*|manager|supervisor|assistant)|bartender|hotel|hospitality|"
+                          r"housekeep\w*|customer service|front of house|catering|restaurant|pub|supermarket|"
+                          r"shelf (?:stacker|filler)|merchandis\w*|fast food|crew member|(?:night|hotel) porter|"
+                          r"call cent(?:re|er)|contact cent(?:re|er)|customer (?:care|advisor|adviser)",
+    "marketing_creative": r"marketing|social media|content|copywrit\w*|seo|"
+                          r"digital (?:media|content|producer|executive|officer|campaign\w*|designer|artist)|"
+                          r"graphic design\w*|designer|ux|ui|creative|video\w*|photograph\w*|communications|brand|"
+                          r"public relations|journalis\w*|editor|advertising|reporter|illustrat\w*|"
+                          r"animat(?:or|ion)|media|pr (?:executive|officer|assistant|manager|account \w+)",
     "hr": r"hr|human resources|recruit\w*|talent|people (?:partner|adviser|advisor|officer)|"
-          r"learning and development|l and d",
-    "law": r"law|legal|solicitor|paralegal|barrister|conveyanc\w*|lawyer|chartered legal executive",
-    "science": r"scien\w*|lab|laboratory|chemist\w*|biolog\w*|research (?:assistant|scientist|technician)|"
-               r"biomedical|physics|physicist|environmental|ecolog\w*",
+          r"learning and development|l and d|l ?& ?d|cipd|employee relations",
+    "law": r"law|legal|solicitor|paralegal|barrister|conveyanc\w*|lawyer|"
+           r"chartered legal executive|court (?:clerk|usher|associate)|litigation",
+    "science": r"(?<!computer )(?<!data )(?:geo|neuro|bio)?scien\w*|lab|laboratory|"
+               r"(?:bio)?chemist\w*|\w*biolog\w*|research (?:assistant|scientist|technician|associate|fellow)|"
+               r"biomedical|physics|physicist|environmental|ecolog\w*|geolog\w*|forensic\w*|postdoc\w*",
 }
+
+# A wanted job that names a teacher, lecturer or tutor is a teaching job: the
+# subject in it ("science teacher", "teacher of law", "IT teacher") is not a
+# kind of its own. Office kinds stay: "PA to the headteacher".
+TEACHER_RX = re.compile(r"(?<![a-z0-9])(?:(?:head|school)?teach(?:er|ers|ing)?|lecturer|tutor)(?![a-z0-9])")
 FIELD_RX = {k: re.compile(rf"(?<![a-z0-9])(?:{v})(?![a-z0-9])") for k, v in FIELD_WORDS.items()}
 FIELD_NAME = {"cyber": "cyber security", "cloud": "cloud", "it_support": "IT support",
               "software": "software", "data": "data", "healthcare": "health", "social_care": "care",
@@ -1826,7 +1861,10 @@ def job_fields(prefs):
     found = []
     for want in prefs["wants"]:
         text = joined(norm(want))
-        found += [k for k, rx in FIELD_RX.items() if rx.search(text) and k not in found]
+        kinds = [k for k, rx in FIELD_RX.items() if rx.search(text)]
+        if TEACHER_RX.search(text):
+            kinds = [k for k in kinds if k in ("teaching", "admin")]
+        found += [k for k in kinds if k not in found]
     if prefs["situation"] in ("student", "graduate") or prefs["level"] == "intern":
         found.append("students")
     return found
