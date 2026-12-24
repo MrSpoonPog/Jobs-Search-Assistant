@@ -2,14 +2,15 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confirm - Low Noise</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#121815">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <noscript><style>#ask, [data-support] { display: none; }</style></noscript>
+  <noscript><link rel="stylesheet" href="noscript.css"></noscript>
 </head>
 <body>
   <div class="wrap">
@@ -23,7 +24,7 @@
         <p>This page needs JavaScript to confirm your email address. Allow JavaScript in your browser. Then open the link in the email again.</p>
         <p>Until you confirm, I do not start your job emails or change your settings.</p>
       </noscript>
-      <div id="ask">
+      <div id="ask" class="js-only">
         <h1>One more step</h1>
         <p>Press the button to confirm your email address. If you sent new settings, the button applies them.</p>
         <button class="btn" type="button" id="go">Confirm</button>
@@ -36,7 +37,7 @@
           <p>The link in the confirmation email does not work again. Each job email also has this unsubscribe link.</p>
         </div>
         <p><a href="./">Back to the home page</a></p>
-        <section class="support" data-support aria-labelledby="support-h" style="margin-top:48px">
+        <section class="support space-48" data-support aria-labelledby="support-h">
           <h2 id="support-h">Support Low Noise</h2>
           <p>If this helps you find a job, you can buy me a coffee or give £1 a month. It is optional, and everyone gets the same emails.</p>
           <div class="buttons">
@@ -68,67 +69,6 @@
 
   <script src="config.js"></script>
   <script src="app.js"></script>
-  <script>
-  (function () {
-    // Show one block and move focus to its heading, so a screen reader reads the result.
-    const show = (id) => {
-      ["ask", "ok", "bad", "cut", "fail"].forEach((x) => (document.getElementById(x).hidden = x !== id));
-      const h = document.querySelector("#" + id + " h1");
-      h.tabIndex = -1;
-      h.focus();
-    };
-    const go = document.getElementById("go");
-    const t = JSA.token();
-    if (!t) return show("cut");
-
-    // Nothing happens until the person presses the button.
-    async function confirm(e) {
-      const btn = e.currentTarget, label = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "Confirming…";
-      try {
-        await send();
-      } finally {
-        btn.disabled = false;
-        btn.textContent = label;
-      }
-    }
-    go.addEventListener("click", confirm);
-    document.getElementById("retry").addEventListener("click", confirm);
-
-    async function send() {
-      if (!JSA.configured) {
-        document.getElementById("ok-title").textContent = "Preview mode";
-        document.getElementById("ok-text").textContent = "The database is not connected yet, so nothing was confirmed.";
-        return show("ok");
-      }
-      try {
-        const res = await JSA.rpc("confirm_subscription", { p_token: t });
-        if (!res.ok) return show("bad");
-        const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
-        if (res.first_name) document.getElementById("ok-title").textContent = "Confirmed. Thank you, " + res.first_name;
-        if (often) document.getElementById("ok-text").textContent =
-          "I check for new job ads " + often + ", early in the morning (UK time). If you are new, I also check at my next run. I email you only when I find new job ads.";
-        // A way out before the first job email arrives
-        if (res.manage) {
-          document.getElementById("leave").href = "unsubscribe.html?token=" + encodeURIComponent(res.manage);
-          document.getElementById("leave-p").hidden = false;
-        }
-        show("ok");
-      } catch (e) {
-        // A failed request is not a dead link: the link can still work.
-        const h = document.querySelector("#fail h1"), p = document.querySelector("#fail p");
-        if (e.message === "offline") {
-          h.textContent = "No internet connection";
-          p.textContent = "Your link can still work. Connect to the internet. Then press Try again.";
-        } else if (!document.getElementById("fail").hidden) {
-          h.textContent = "Something went wrong again";
-          p.textContent = "Your link can still work. Try again in a few minutes.";
-        }
-        show("fail");
-      }
-    }
-  })();
-  </script>
+  <script src="confirm.js" defer></script>
 </body>
 </html>

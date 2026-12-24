@@ -1,0 +1,63 @@
+// Code for the confirm page (confirm.html). It runs after config.js and app.js.
+// A file, not a <script> in the page: the page's Content-Security-Policy
+// allows only scripts from this site (script-src 'self').
+(function () {
+  // Show one block and move focus to its heading, so a screen reader reads the result.
+  const show = (id) => {
+    ["ask", "ok", "bad", "cut", "fail"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+    const h = document.querySelector("#" + id + " h1");
+    h.tabIndex = -1;
+    h.focus();
+  };
+  const go = document.getElementById("go");
+  const t = JSA.token();
+  if (!t) return show("cut");
+
+  // Nothing happens until the person presses the button.
+  async function confirm(e) {
+    const btn = e.currentTarget, label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Confirming…";
+    try {
+      await send();
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+  go.addEventListener("click", confirm);
+  document.getElementById("retry").addEventListener("click", confirm);
+
+  async function send() {
+    if (!JSA.configured) {
+      document.getElementById("ok-title").textContent = "Preview mode";
+      document.getElementById("ok-text").textContent = "The database is not connected yet, so nothing was confirmed.";
+      return show("ok");
+    }
+    try {
+      const res = await JSA.rpc("confirm_subscription", { p_token: t });
+      if (!res.ok) return show("bad");
+      const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
+      if (res.first_name) document.getElementById("ok-title").textContent = "Confirmed. Thank you, " + res.first_name;
+      if (often) document.getElementById("ok-text").textContent =
+        "I check for new job ads " + often + ", early in the morning (UK time). If you are new, I also check at my next run. I email you only when I find new job ads.";
+      // A way out before the first job email arrives
+      if (res.manage) {
+        document.getElementById("leave").href = "unsubscribe.html?token=" + encodeURIComponent(res.manage);
+        document.getElementById("leave-p").hidden = false;
+      }
+      show("ok");
+    } catch (e) {
+      // A failed request is not a dead link: the link can still work.
+      const h = document.querySelector("#fail h1"), p = document.querySelector("#fail p");
+      if (e.message === "offline") {
+        h.textContent = "No internet connection";
+        p.textContent = "Your link can still work. Connect to the internet. Then press Try again.";
+      } else if (!document.getElementById("fail").hidden) {
+        h.textContent = "Something went wrong again";
+        p.textContent = "Your link can still work. Try again in a few minutes.";
+      }
+      show("fail");
+    }
+  }
+})();

@@ -154,6 +154,13 @@ contactEmail: "you@gmail.com",          // an address you read
 makerName: "Your first name",          // signs the "Why I made this" note
 ```
 
+The pages may connect only to an address that ends in `.supabase.co`
+(their Content-Security-Policy). If you use a custom domain for Supabase,
+change `connect-src` in that policy: it is a `<meta>` line near the top of
+`docs/index.html`, `docs/confirm.html`, `docs/unsubscribe.html` and
+`docs/privacy.html`, and in `PAGE_HEAD` in `subscribers.py` (for the tips
+page). Change all 5 the same way.
+
 **`config.json`**, the `subscribers` block (used by the daily emails):
 
 | Key | What it does |
@@ -719,6 +726,9 @@ You collect personal data, so:
 | `docs/fonts/` | Source Sans 3 and JetBrains Mono, hosted here |
 | `docs/config.js` | Public settings for the pages |
 | `docs/app.js` | Shared page code: fills in the settings and calls the database |
+| `docs/sign-up.js`, `docs/confirm.js`, `docs/unsubscribe.js` | The code of each page. Put page code in files like these: the pages' Content-Security-Policy blocks a `<script>` with code inside it, a `<style>` and a `style=""` attribute, with no message on the page (only in the browser console) |
+| `docs/noscript.css` | Hides the form and the buttons when JavaScript is off |
+| `docs/favicon.svg` | The icon in the browser tab |
 | `supabase/schema.sql` | Database tables and functions. Run it again after an update. It keeps your data |
 | `subscribers.py` | The daily emails |
 | `.github/workflows/subscribers.yml` | Runs `subscribers.py` every morning |

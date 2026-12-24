@@ -2444,6 +2444,10 @@ def preview(path, st):
     # The sign-up page shows this file in a frame: links must open a new tab,
     # not load inside the frame.
     html = html.replace("<head>", '<head><base target="_blank">', 1)
+    # Only in this sample file, not in the job emails: no scripts, images,
+    # fonts or forms, only the email's own styles.
+    html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" '
+                        """content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">""", 1)
     with open(path, "w", encoding="utf-8") as f:
         f.write(html)
     print(f"Wrote {path}")
@@ -2453,11 +2457,12 @@ PAGE_HEAD = """<!doctype html>
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tips for your next job - Low Noise</title>
   <meta name="description" content="Free courses, work experience, paid training jobs, grants and exam discounts for many kinds of job in the UK, on the providers' own pages.">
   <meta name="theme-color" content="#121815">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>

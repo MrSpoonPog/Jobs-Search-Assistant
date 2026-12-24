@@ -2,14 +2,15 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Unsubscribe - Low Noise</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#121815">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
-  <noscript><style>#go { display: none; }</style></noscript>
+  <noscript><link rel="stylesheet" href="noscript.css"></noscript>
 </head>
 <body>
   <div class="wrap">
@@ -22,9 +23,9 @@
         <h1>Leaving?</h1>
         <p>This <strong>stops all emails</strong> and <strong>deletes your details</strong>. You can sign up again at any time.</p>
         <noscript><p class="notice warn show">This page needs JavaScript. Allow JavaScript in your browser. Then open the unsubscribe link again.</p></noscript>
-        <button class="btn" id="go" type="button">Unsubscribe and delete my details</button>
+        <button class="btn js-only" id="go" type="button">Unsubscribe and delete my details</button>
         <div class="notice error" id="error" role="alert"></div>
-        <p class="fine" style="margin-top:24px">Want different job ads instead? Send the <a href="./">form</a> again with the same email address.</p>
+        <p class="fine space-24">Want different job ads instead? Send the <a href="./">form</a> again with the same email address.</p>
         <p class="fine">Send all your settings again, not only the changes. Your new settings replace all your earlier settings. They start after you confirm.</p>
       </div>
       <div id="ok" hidden>
@@ -47,44 +48,6 @@
 
   <script src="config.js"></script>
   <script src="app.js"></script>
-  <script>
-  (function () {
-    // Show one block and move focus to its heading, so a screen reader reads the result.
-    const show = (id) => {
-      ["ask", "ok", "bad", "cut"].forEach((x) => (document.getElementById(x).hidden = x !== id));
-      if (id === "ask") return;
-      const h = document.querySelector("#" + id + " h1");
-      h.tabIndex = -1;
-      h.focus();
-    };
-    const t = JSA.token();
-    if (!t) return show("cut");
-    const btn = document.getElementById("go");
-    // A button, not an automatic delete: email link scanners open links
-    // without a person, and they must not unsubscribe anyone.
-    btn.addEventListener("click", async () => {
-      if (!JSA.configured) {
-        document.getElementById("ok-title").textContent = "Preview mode";
-        document.getElementById("ok-text").textContent = "The database is not connected yet, so nothing was deleted.";
-        return show("ok");
-      }
-      btn.disabled = true;
-      btn.textContent = "Deleting…";
-      try {
-        const res = await JSA.rpc("unsubscribe", { p_token: t });
-        show(res.ok ? "ok" : "bad");
-      } catch (e) {
-        btn.disabled = false;
-        btn.textContent = "Try again";
-        const err = document.getElementById("error");
-        err.textContent = e.message === "offline"
-          ? "There is no internet connection, so I have not deleted anything. Connect to the internet. Then press Try again."
-          : "Something went wrong on my side. I have not deleted anything. Try again in a minute.";
-        err.classList.add("show");
-        btn.focus();
-      }
-    });
-  })();
-  </script>
+  <script src="unsubscribe.js" defer></script>
 </body>
 </html>

@@ -320,6 +320,10 @@ details.more .inner { margin-top: 20px; padding-left: 20px; border-left: 2px sol
 .prose h2 { font-size: 1.5rem; margin: 32px 0 8px; }
 .prose h2:first-child { margin-top: 0; }
 .prose ul { padding-left: 24px; margin: 0 0 16px; }
+/* Space above one block. Classes, not style attributes: the pages'
+   Content-Security-Policy (style-src 'self') blocks style attributes. */
+.space-24 { margin-top: 24px; }
+.space-48 { margin-top: 48px; }
 
 /* --- footer ------------------------------------------------------------- */
 
