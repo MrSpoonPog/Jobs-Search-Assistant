@@ -290,6 +290,18 @@ It shows each address that it changed. If it shows no rows, check the address.
   as "Practice", "Services" or "NHS Trust" ("Headington Dental" and
   "Headington Dental Practice"). The shorter name needs 2 words or more, so
   "Kings College" and "Kings College Hospital" stay apart.
+- **A weekly tip:** the first job email of each week can add 1 tip for the
+  kind of job that the person wants: a free course, work experience, a grant
+  or an exam discount (for example AWS Skill Builder for a cloud job, or
+  TryHackMe for a cyber security job). The kind of job comes from the words
+  of each wanted job ("cloud engineer" is cloud, "staff nurse" is health).
+  Students, recent graduates, and people who chose an internship or entry
+  level also get tips for students. When no kind fits, the tip is one for any
+  job (for example Skills Bootcamps). A tip for 1 nation only goes only to
+  people in that nation; with no known place, a tip for England can go, and
+  its line says "England only". The tip changes each week. People can take
+  the **Tips** tick off in the form. Emails with no job ads are not sent, so
+  a tip never comes alone.
 - **Changing settings:** they send the form again with the same email
   address. The new settings apply only after they open the new confirmation
   link and press **Confirm**, so nobody can change someone else's settings.
@@ -683,6 +695,8 @@ You collect personal data, so:
 | `docs/confirm.html` | Page the confirmation link opens |
 | `docs/unsubscribe.html` | Page the unsubscribe link opens |
 | `docs/privacy.html` | Privacy notice |
+| `docs/tips.json` | The tips: each has its provider's page, the cost, who can use it, the nations, and the date of the check. See "Updating the tips" |
+| `docs/tips.html` | The tips page. Make it again with `python subscribers.py --tips-page docs/tips.html` |
 | `docs/style.css` | The theme: neutral text on a dark grey with a faint green tint. Green is only for links, buttons and the brand mark. All colours are at the top |
 | `docs/fonts/` | Source Sans 3 and JetBrains Mono, hosted here |
 | `docs/config.js` | Public settings for the pages |
@@ -690,6 +704,30 @@ You collect personal data, so:
 | `supabase/schema.sql` | Database tables and functions. Run it again after an update. It keeps your data |
 | `subscribers.py` | The daily emails |
 | `.github/workflows/subscribers.yml` | Runs `subscribers.py` every morning |
+
+## Updating the tips
+
+Each tip in `docs/tips.json` goes out only while its `checked` date is less
+than 6 months old (183 days), and never after its `ends` date. A tip that
+fails a check is left out, and the run log shows `tip ... left out` with the
+reason. So an old offer is never sent, but the tips stop when nobody checks
+them. Every 3 months or so:
+
+1. Open each tip's page. If the offer still exists and the cost and the
+   "who" line are still true, change `checked` to today's date
+   (`YYYY-MM-DD`). If not, correct the tip or delete it.
+2. To add a tip, copy one and change every field. Use the provider's own
+   page, never a referral or paid link. `fields` are the kinds of job
+   (`cloud`, `cyber`, `it_support`, `software`, `data`, `healthcare`,
+   `social_care`, `teaching`, `public_sector`, `finance`, `admin`,
+   `trades_construction`, `engineering`, `hospitality_retail`,
+   `marketing_creative`, `hr`, `law`, `science`), `students`, or `all`.
+   `nations` is `uk`, or any of `england`, `scotland`, `wales` and
+   `northern ireland`. Keep `what` to 1 or 2 short sentences (25 words at
+   most) with no "!".
+3. Run `python subscribers.py --tips-page docs/tips.html` and
+   `python subscribers.py --preview docs/sample-email.html`. Commit all
+   3 files.
 
 ## Commands
 

@@ -389,6 +389,8 @@ def clean_prefs(p):
         "remote": bool(p.get("remote")) or remote_typed,
         "remote_only": remote_only,
         "frequency": pick("frequency", set(SEND_DAYS), "twice_weekly"),
+        # Settings sent before the tick box existed have no "tips": they get tips.
+        "tips": p.get("tips") is not False,
     }
 
 
@@ -1730,6 +1732,205 @@ def pick_jobs(found, prefs, already, limit, min_score, repost_days=14):
 
 
 # ----------------------------------------------------------------------------
+# tips: 1 short tip a week for the kind of job the person wants
+# ----------------------------------------------------------------------------
+
+# Each tip is a free course, a work experience scheme, a grant or an exam
+# discount, on the provider's own page. docs/tips.json holds them, and the
+# site shows the same file as docs/tips.html. A tip goes out only while its
+# check is less than TIP_MAX_AGE old and its end date has not passed, so an
+# old offer is never sent. There are no paid or referral links.
+TIPS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "tips.json")
+TIP_MAX_AGE = timedelta(days=183)
+
+# The kinds of job, in the order they are tried, and the words in a wanted
+# job that show each kind. A wanted job can show more than 1 kind.
+FIELD_WORDS = {
+    "cyber": r"cyber|(?:it|information|network|cloud|application|soc|security operations) security|"
+             r"security (?:analyst|engineer|architect|consultant|operations|specialist|tester)|"
+             r"soc analyst|penetration|pen ?test\w*|ethical hack\w*|infosec|threat|vulnerability|grc analyst",
+    "cloud": r"cloud|aws|azure|gcp|google cloud|devops|dev ops|site reliability|sre|kubernetes|"
+             r"platform engineer|infrastructure engineer|solutions? architect",
+    "it_support": r"it (?:support|technician|engineer|officer|analyst|apprentice\w*|assistant|helpdesk|help desk)|"
+                  r"ict (?:support|technician)|service desk|help ?desk|desktop (?:support|engineer)|"
+                  r"(?:1st|2nd|3rd|first|second|third) line|network (?:engineer|technician|administrator)|"
+                  r"system(?:s)? (?:administrator|admin)|sysadmin|technical support",
+    "software": r"software|developer|programmer|web dev\w*|front ?end|back ?end|full ?stack|coder|"
+                r"python|javascript|java|\.net|games? (?:developer|programmer)|app developer|"
+                r"(?:qa|test|automation) (?:engineer|tester|analyst)|software tester",
+    "data": r"data(?! entry)|business intelligence|bi (?:analyst|developer)|machine learning|ml engineer|"
+            r"ai engineer|statistic\w*|insight\w* analyst|reporting analyst|analytics",
+    "healthcare": r"nurs\w*|midwi\w*|paramedic|physio\w*|radiograph\w*|pharmac\w*|phlebotom\w*|"
+                  r"health ?care|hca|clinical|hospital|nhs|doctor|dental|dentist|medical|"
+                  r"(?:occupational|speech and language|speech|physio|radio) ?therap\w*|optometr\w*|"
+                  r"(?:hospital )?porter|ward (?:clerk|host)",
+    "social_care": r"care (?:assistant|worker|home|coordinator|manager)|carer|support worker|social work\w*|"
+                   r"social care|domiciliary|residential (?:care|worker)|senior carer|personal assistant",
+    "teaching": r"teach\w*|tutor|lecturer|early years|nursery (?:nurse|practitioner|assistant)|"
+                r"childcare|child care|hlta|lsa|cover supervisor|education",
+    "public_sector": r"civil serv\w*|government|council|policy (?:officer|adviser|advisor|analyst)|"
+                     r"executive officer|administrative officer|police|prison|probation|fire ?fighter|"
+                     r"dwp|hmrc|local authority",
+    "finance": r"accountan\w*|accounting|accounts (?:assistant|payable|receivable|clerk|administrator|officer)|"
+               r"bookkeep\w*|finance|financial|payroll|audit\w*|tax|credit control\w*|"
+               r"(?:purchase|sales) ledger|actuar\w*|banking|bank (?:clerk|cashier|teller)|treasury",
+    "admin": r"admin\w*|receptionist|reception|office (?:assistant|manager|junior|administrator)|"
+             r"secretar\w*|data entry|clerk|coordinator|co ordinator|personal assistant|virtual assistant",
+    "trades_construction": r"electrician|plumb\w*|carpent\w*|joiner\w*|bricklay\w*|construction|labourer|"
+                           r"site (?:manager|supervisor|engineer)|plaster\w*|roof\w*|decorat\w*|scaffold\w*|"
+                           r"groundwork\w*|hvac|gas engineer|builder|tiler|multi ?trade|apprentice electrician",
+    "engineering": r"mechanical|electrical engineer|civil engineer|structural engineer|manufactur\w*|cnc|"
+                   r"machinist|weld\w*|fabricat\w*|maintenance (?:engineer|technician)|quality engineer|"
+                   r"engineering|aerospace|automotive|process engineer|design engineer",
+    "hospitality_retail": r"retail|shop|sales assistant|store|cashier|barista|chef|cook|kitchen|waiter|"
+                          r"waitress|waiting staff|bar (?:staff|person|tender)|bartender|hotel|hospitality|"
+                          r"housekeep\w*|customer service|front of house|catering",
+    "marketing_creative": r"marketing|social media|content|copywrit\w*|seo|digital|graphic design\w*|"
+                          r"designer|ux|ui|creative|video\w*|photograph\w*|communications|brand|"
+                          r"public relations|journalis\w*|editor",
+    "hr": r"hr|human resources|recruit\w*|talent|people (?:partner|adviser|advisor|officer)|"
+          r"learning and development|l and d",
+    "law": r"law|legal|solicitor|paralegal|barrister|conveyanc\w*|lawyer|chartered legal executive",
+    "science": r"scien\w*|lab|laboratory|chemist\w*|biolog\w*|research (?:assistant|scientist|technician)|"
+               r"biomedical|physics|physicist|environmental|ecolog\w*",
+}
+FIELD_RX = {k: re.compile(rf"(?<![a-z0-9])(?:{v})(?![a-z0-9])") for k, v in FIELD_WORDS.items()}
+FIELD_NAME = {"cyber": "cyber security", "cloud": "cloud", "it_support": "IT support",
+              "software": "software", "data": "data", "healthcare": "health", "social_care": "care",
+              "teaching": "teaching and school", "public_sector": "public sector", "finance": "finance",
+              "admin": "office and admin", "trades_construction": "trade and construction",
+              "engineering": "engineering", "hospitality_retail": "hospitality and retail",
+              "marketing_creative": "marketing and creative", "hr": "HR", "law": "law", "science": "science"}
+NATIONS = {"uk", "england", "scotland", "wales", "northern ireland"}
+
+
+def job_fields(prefs):
+    """The kinds of job that the person wants, in the order of their wanted
+    jobs. "students" is added for students, recent graduates and people who
+    want an internship or an entry level job."""
+    found = []
+    for want in prefs["wants"]:
+        text = joined(norm(want))
+        found += [k for k, rx in FIELD_RX.items() if rx.search(text) and k not in found]
+    if (prefs["situation"] in ("student", "graduate") or prefs["level"] in ("intern", "entry")):
+        found.append("students")
+    return found
+
+
+def _tip_date(v):
+    try:
+        return datetime.strptime(str(v), "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def tip_problem(t):
+    """Why a tip cannot go out, or "" if it can."""
+    if not isinstance(t, dict):
+        return "not an object"
+    for k in ("id", "fields", "title", "cost", "who", "what", "url", "checked", "nations"):
+        if not t.get(k):
+            return f"no {k}"
+    if not re.fullmatch(r"https://[^\s\"'<>]+", str(t["url"])):
+        return "the link is not https"
+    if not isinstance(t["fields"], list) or not set(t["fields"]) <= set(FIELD_WORDS) | {"students", "all"}:
+        return "an unknown field"
+    if not isinstance(t["nations"], list) or not set(t["nations"]) <= NATIONS:
+        return "an unknown nation"
+    if t.get("situations") and not (isinstance(t["situations"], list) and set(t["situations"])
+                                    <= {"student", "graduate", "working", "between", "career_change", "other"}):
+        return "an unknown situation"
+    if len(str(t["what"]).split()) > 25 or "!" in str(t["what"]) + str(t["title"]):
+        return "the text is too long or has '!'"
+    checked = _tip_date(t["checked"])
+    if not checked or NOW - checked > TIP_MAX_AGE:
+        return "the check is too old"
+    ends = _tip_date(t.get("ends") or "")
+    if ends and ends.date() < NOW.date():
+        return "the offer ended"
+    return ""
+
+
+_TIPS = None
+
+
+def load_tips(path=TIPS_FILE):
+    """The tips that can go out today. A bad tip is left out, never sent."""
+    global _TIPS
+    if _TIPS is not None and path == TIPS_FILE:
+        return _TIPS
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"  ! tips not loaded: {e}")
+        raw = {}
+    good = []
+    for t in raw.get("tips", []) if isinstance(raw, dict) else []:
+        why = tip_problem(t)
+        if why:
+            COUNTS["tips left out"] += 1
+            print(f"  ! tip {t.get('id') if isinstance(t, dict) else '?'} left out: {why}")
+        else:
+            good.append(t)
+    if path == TIPS_FILE:
+        _TIPS = good
+    return good
+
+
+def pick_tip(sub, prefs, country="", tips=None):
+    """1 tip for this email, or None. A person gets a tip in the first email
+    of each week only, so a twice-weekly email does not repeat it. The tip
+    changes each week."""
+    if not prefs.get("tips", True):
+        return None
+    last = parse_date(sub.get("last_sent_at"))
+    if last and last.isocalendar()[:2] == NOW.isocalendar()[:2]:
+        return None
+    tips = load_tips() if tips is None else tips
+    nation = (country or "").lower()
+
+    def here(t):
+        # With no known nation, a tip for England is shown with its "who"
+        # line, which says "England only".
+        return "uk" in t["nations"] or nation in t["nations"] or (not nation and "england" in t["nations"])
+
+    def fits(t):
+        # "situations" (optional) keeps a tip such as Jobcentre work
+        # experience for the people that it is for.
+        return here(t) and (not t.get("situations") or prefs["situation"] in t["situations"])
+
+    # Tips for the person's kinds of job come first. 1 place in the turn is
+    # for a tip for any job, and that place has a different one each time.
+    special, seen = [], set()
+    for f in job_fields(prefs):
+        for t in tips:
+            if f in t["fields"] and fits(t) and t["id"] not in seen:
+                special.append((f, t))
+                seen.add(t["id"])
+    general = [("all", t) for t in tips if "all" in t["fields"] and fits(t) and t["id"] not in seen]
+    week = NOW.toordinal() // 7
+    turn = int(hashlib.sha256(str(sub.get("id") or "").encode()).hexdigest()[:8], 16)
+    if not special and not general:
+        return None
+    if not special:
+        field, tip = general[(week + turn) % len(general)]
+    else:
+        n = len(special) + bool(general)
+        i = (week + turn) % n
+        field, tip = special[i] if i < len(special) else general[((week + turn) // n) % len(general)]
+    label = ("A tip for students and graduates" if field == "students"
+             else "A tip for any job" if field == "all" or field not in FIELD_NAME
+             else f"A tip for {FIELD_NAME[field]} jobs")
+    return {**tip, "label": label}
+
+
+def tip_checked(tip):
+    d = _tip_date(tip["checked"])
+    return f"{d.day} {d:%B %Y}" if d else ""
+
+
+# ----------------------------------------------------------------------------
 # email
 # ----------------------------------------------------------------------------
 
@@ -1815,7 +2016,22 @@ def closes_text(job):
     return ("closes today" if left == 0 else "closes tomorrow" if left == 1 else f"closes in {left} days") + at
 
 
-def render(jobs, prefs, manage_url, st, email=""):
+def tip_html(tip, st):
+    """The tip block. The provider's name is the link, and the reader sees
+    who can use it, what it costs, and when I checked it."""
+    if not tip:
+        return ""
+    site = escape(st["site_url"].rstrip("/"), quote=True)
+    link = f"color:{C['link']};text-decoration:underline"
+    more = f'<a href="{site}/tips.html" style="color:{C["text"]};text-decoration:underline">See all tips</a>'
+    return f"""
+  <h2 style="margin:28px 0 0;padding-top:20px;border-top:1px solid {C['rule']};font:600 17px/1.4 {F};color:{C['head']}">{escape(tip['label'])}</h2>
+  <p style="font:17px/1.5 {F};color:{C['text']};margin:8px 0 0"><a href="{escape(tip['url'], quote=True)}" style="{link}">{escape(tip['title'])}</a>&nbsp;· {escape(tip['cost'])}&nbsp;· {escape(tip['who'])}</p>
+  <p style="font:17px/1.5 {F};color:{C['text']};margin:4px 0 0">{escape(tip['what'])}</p>
+  <p style="font:15px/1.6 {F};color:{C['muted']};margin:4px 0 0">I checked this on {tip_checked(tip)}. Offers can change, so read the page first. I get nothing for this link. {more}</p>"""
+
+
+def render(jobs, prefs, manage_url, st, email="", tip=None):
     """The job email. Links are underlined, the only filled shape is none:
     each job title IS the link, so nothing looks clickable that is not."""
     hi = f"Hi {escape(prefs['first_name'])}" if prefs["first_name"] else "Hi"
@@ -1897,7 +2113,7 @@ def render(jobs, prefs, manage_url, st, email=""):
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;table-layout:fixed">{''.join(rows)}</table>
   <p style="font:17px/1.6 {F};color:{C['text']};margin:8px 0 0">
     Apply early. Many employers read applications as they arrive.
-  </p>{support}
+  </p>{tip_html(tip, st)}{support}
   {ogl}<p style="font:15px/2 {F};color:{C['muted']};margin:28px 0 0">
     You get this because you signed up at <a href="{site}/" style="color:{C['text']};text-decoration:underline">{escape(st['brand_name'])}</a>.
   </p>
@@ -1925,7 +2141,7 @@ def subject_line(jobs, prefs):
     return f"{n} {what} job ad{'s' if n != 1 else ''}{where} · {NOW:%a} {NOW.day} {NOW:%b}"
 
 
-def render_text(jobs, prefs, manage_url, st, email=""):
+def render_text(jobs, prefs, manage_url, st, email="", tip=None):
     """The plain-text part. Same content as the HTML, for text-only readers."""
     n = len(jobs)
     hi = f"Hi {prefs['first_name']}" if prefs["first_name"] else "Hi"
@@ -1943,6 +2159,11 @@ def render_text(jobs, prefs, manage_url, st, email=""):
         lines += [f"  {j['url']}", ""]
     site = st["site_url"].rstrip("/") + "/"
     lines += ["Apply early. Many employers read applications as they arrive.", ""]
+    if tip:
+        lines += [tip["label"], f"{tip['title']} - {tip['cost']} - {tip['who']}", tip["what"], tip["url"],
+                  f"I checked this on {tip_checked(tip)}. Offers can change, so read the page first. "
+                  "I get nothing for this link.",
+                  f"See all tips: {site}tips.html", ""]
     support = [f"{t}: {u}" for u, t in ((st["coffee_url"], "Buy me a coffee"), (st["monthly_url"], "Give £1 a month")) if u]
     if support:
         lines += ["One person runs this for free. If it helps you, you can support it. It is optional."] + support + [""]
@@ -2034,14 +2255,85 @@ def preview(path, st):
     ]
     st = {**st, "coffee_url": st["coffee_url"] or "https://ko-fi.com/",
           "monthly_url": st["monthly_url"] or "https://ko-fi.com/"}
+    # The first data tip, so the sample does not change from week to week.
+    tip = next(({**t, "label": "A tip for data jobs"} for t in load_tips() if "data" in t["fields"]), None)
     html = render(jobs, prefs, st["site_url"].rstrip("/") + "/unsubscribe.html?token=preview", st,
-                  email="sam@example.com")
+                  email="sam@example.com", tip=tip)
     # The sign-up page shows this file in a frame: links must open a new tab,
     # not load inside the frame.
     html = html.replace("<head>", '<head><base target="_blank">', 1)
     with open(path, "w", encoding="utf-8") as f:
         f.write(html)
     print(f"Wrote {path}")
+
+
+PAGE_HEAD = """<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tips for your next job - Low Noise</title>
+  <meta name="description" content="Free courses, work experience, grants and exam discounts for many kinds of job in the UK, on the providers' own pages.">
+  <meta name="theme-color" content="#121815">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Low Noise</span></a>
+      <nav aria-label="Page"><a href="tips.html" aria-current="page">Tips</a><a href="privacy.html">Privacy</a></nav>
+    </header>
+    <main class="page">
+      <div class="prose">
+"""
+PAGE_FOOT = """      </div>
+    </main>
+    <footer>
+      <span data-brand>Low Noise</span> · <a href="./">Home</a> · <a href="tips.html" aria-current="page">Tips</a> · <a href="privacy.html">Privacy</a>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+"""
+
+
+def tips_page(path):
+    """docs/tips.html: every tip that can go out today, by kind of job.
+    Made from docs/tips.json, so the page and the emails say the same."""
+    tips = load_tips(TIPS_FILE)
+    groups = [("all", "Any job")] + [("students", "Students and graduates")] + list(FIELD_NAME.items())
+    newest = max((_tip_date(t["checked"]) for t in tips), default=None)
+    out = [PAGE_HEAD,
+           "        <h1>Tips for your next job</h1>\n",
+           "        <p>Free courses, work experience, grants and exam discounts, on the providers' own pages. "
+           "The job email can add 1 of them once a week, for the kind of job that you want.</p>\n",
+           f"        <p>I checked each one on the date that it shows{f' (the newest on {newest.day} {newest:%B %Y})' if newest else ''}. "
+           "Offers can change, so read the page first. I get nothing for these links, "
+           "and I have no link with these providers.</p>\n"]
+    shown = [(k, name.capitalize() if k not in ("hr", "it_support") else name, [t for t in tips if k in t["fields"]])
+             for k, name in groups]
+    shown = [g for g in shown if g[2]]
+    out.append('        <nav aria-label="Kinds of job"><p class="fine">'
+               + " · ".join(f'<a href="#{k}">{escape(n)}</a>' for k, n, _ in shown) + "</p></nav>\n")
+    for k, name, items in shown:
+        out.append(f'        <h2 id="{k}">{escape(name)}</h2>\n        <ul class="tip-list">\n')
+        for t in items:
+            ends = t.get("ends") or ""
+            ends = f" Ends {_tip_date(ends).day} {_tip_date(ends):%B %Y}." if _tip_date(ends) else ""
+            out.append(f'          <li><a href="{escape(t["url"], quote=True)}">{escape(t["title"])}</a>'
+                       f'<span class="tip-meta"> · {escape(t["cost"])} · {escape(t["who"])}</span>'
+                       f'<br>{escape(t["what"])}'
+                       f'<br><span class="tip-meta">Checked on {tip_checked(t)}.{ends}</span></li>\n')
+        out.append("        </ul>\n")
+    out.append(PAGE_FOOT)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("".join(out))
+    print(f"Wrote {path} ({len(tips)} tips)")
 
 
 # ----------------------------------------------------------------------------
@@ -2074,7 +2366,8 @@ def quality(subs, searcher, st, dry_run):
     print("  quality: why not a fit: " + (", ".join(f"{k} {n}" for k, n in why.items()) or "none"))
     scores = sorted(n for v in EMAILED.values() for n in v)
     print(f"  quality: emails {'to send (dry run)' if dry_run else 'sent'} {len(EMAILED)}, ads in them {len(scores)}"
-          + (f", scores lowest {scores[0]}, middle {scores[len(scores) // 2]}, highest {scores[-1]}" if scores else ""))
+          + (f", scores lowest {scores[0]}, middle {scores[len(scores) // 2]}, highest {scores[-1]}" if scores else "")
+          + (f", with a tip {c['emails with a tip']}" if scores and not dry_run else ""))
     checked, not_due, reached = c["people checked"], c["people not due"], c["people reached"]
     print(f"  quality: people {len(subs)}: checked {checked}, check failed {reached - checked - not_due}, "
           f"not due {not_due}, not reached {len(subs) - reached}")
@@ -2127,9 +2420,17 @@ def run_one(sub, db, searcher, st, args, who):
 
     manage = st["site_url"].rstrip("/") + f"/unsubscribe.html?token={sub['manage_token']}"
     once = hashlib.sha256(f"{sub['id']}|{'|'.join(sorted(j['key'] for j in jobs))}".encode()).hexdigest()
+    # A problem with a tip never stops the job email: the email goes without it.
     try:
-        send(sub["email"], subject_line(jobs, prefs), render(jobs, prefs, manage, st, sub["email"]),
-             render_text(jobs, prefs, manage, st, sub["email"]), manage, st, once_key=once)
+        spot = searcher._place(prefs["location"]) if prefs["location"] else None
+        tip = pick_tip(sub, prefs, (spot or {}).get("country", ""))
+    except Exception as e:                                       # noqa: BLE001
+        print(f"  ! no tip for {who}: {safe(e)}")
+        tip = None
+    COUNTS["emails with a tip"] += bool(tip)
+    try:
+        send(sub["email"], subject_line(jobs, prefs), render(jobs, prefs, manage, st, sub["email"], tip),
+             render_text(jobs, prefs, manage, st, sub["email"], tip), manage, st, once_key=once)
     except Exception as e:                                       # noqa: BLE001
         # Not sent, so not checked: this person goes first on the next run.
         try:
@@ -2156,9 +2457,13 @@ def main():
     ap.add_argument("--only", help="run for this one email address")
     ap.add_argument("--force", action="store_true", help="ignore the send days (testing)")
     ap.add_argument("--preview", metavar="FILE", help="write a sample email and stop")
+    ap.add_argument("--tips-page", metavar="FILE", help="write the tips page from docs/tips.json and stop")
     args = ap.parse_args()
 
     st = settings()
+    if args.tips_page:
+        tips_page(args.tips_page)
+        return
     if args.preview:
         preview(args.preview, st)
         return

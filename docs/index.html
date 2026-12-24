@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Low Noise - job ads that fit you, by email</title>
-  <meta name="description" content="Tell me what job you want and where. On the days you choose, I email you only the new job ads that fit, from Reed, Adzuna, NHS Jobs and GOV.UK job services. It is free, it has no advertising, and I never sell your email.">
+  <meta name="description" content="Tell me what job you want and where. On the days you choose, I email you only the new job ads that fit, from Reed, Adzuna, NHS Jobs and GOV.UK job services. It is free, it has no advertising, and I never sell your email address.">
   <meta name="theme-color" content="#121815">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-32 16 16)'%3E%3Crect x='3' y='10' width='26' height='12' rx='6' fill='%232e7d32'/%3E%3Cpath d='M9 10h7v12H9a6 6 0 0 1 0-12z' fill='%236bbf7a'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
@@ -17,6 +17,7 @@
       <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Low Noise</span></a>
       <nav aria-label="Page">
         <a href="#sample" class="wide-only">See an example</a>
+        <a href="tips.html">Tips</a>
         <a href="privacy.html">Privacy</a>
       </nav>
     </header>
@@ -124,6 +125,12 @@
                   <label class="opt"><input type="radio" name="frequency" value="weekly"><span class="box"></span><span class="txt">Mondays only</span></label>
                 </div>
               </fieldset>
+              <fieldset class="field options-group">
+                <legend class="label">Tips</legend>
+                <div class="options">
+                  <label class="opt"><input type="checkbox" name="tips" id="tips" checked><span class="box"></span><span class="txt">Once a week, add 1 tip for this kind of job: a free course, work experience or an exam discount</span></label>
+                </div>
+              </fieldset>
             </div>
           </details>
 
@@ -153,7 +160,7 @@
 
       <section id="sample" aria-labelledby="sample-h">
         <h2 id="sample-h">What lands in your inbox</h2>
-        <p>You get one short email. The best job ads are at the top. Each job ad shows why I chose it.</p>
+        <p>You get one short email. The best job ads are at the top. Each job ad shows why I chose it. Once a week, the email can also add 1 tip for your kind of job, such as a free course or an exam discount (<a href="tips.html">see all tips</a>).</p>
         <div class="sample-frame">
           <div class="sample-bar"><span>3 matching job ads near Manchester or remote</span><span>Mon 07:47</span></div>
           <iframe src="sample-email.html" title="Example job email" tabindex="-1" loading="lazy" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" id="sample-frame"></iframe>
@@ -188,7 +195,7 @@
     </main>
 
     <footer>
-      <span data-brand>Low Noise</span> · Job ads from Reed, Adzuna, NHS Jobs and GOV.UK · <a href="privacy.html">Privacy</a>
+      <span data-brand>Low Noise</span> · Job ads from Reed, Adzuna, NHS Jobs and GOV.UK · <a href="tips.html">Tips</a> · <a href="privacy.html">Privacy</a>
     </footer>
   </div>
 
@@ -299,6 +306,7 @@
         radius: parseInt(f.radius.value, 10),
         remote: f.remote.checked,
         frequency: form.querySelector("input[name=frequency]:checked").value,
+        tips: f.tips.checked,
       };
 
       if (!JSA.configured) {

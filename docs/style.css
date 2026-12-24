@@ -292,6 +292,13 @@ details.more .inner { margin-top: 20px; padding-left: 20px; border-left: 2px sol
 .points { margin: 0; padding: 0; list-style: none; }
 .points li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
 .points li:last-child { border-bottom: 0; }
+
+/* the tips page: 1 offer to a row, the name is the link */
+.tip-list, .prose .tip-list { margin: 0 0 8px; padding: 0; list-style: none; }
+.tip-list li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.tip-list li:last-child { border-bottom: 0; }
+.tip-list a { font-weight: 500; }
+.tip-meta { color: var(--muted); font-size: 1rem; }
 .points strong { display: block; color: var(--head); font-size: 1.375rem; font-weight: 500; margin-bottom: 4px; }
 
 .note p:last-child { margin-bottom: 0; }
