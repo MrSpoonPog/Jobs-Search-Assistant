@@ -295,8 +295,8 @@ It shows each address that it changed. If it shows no rows, check the address.
   or an exam discount (for example AWS Skill Builder for a cloud job, or
   TryHackMe for a cyber security job). The kind of job comes from the words
   of each wanted job ("cloud engineer" is cloud, "staff nurse" is health).
-  Students, recent graduates, and people who chose an internship or entry
-  level also get tips for students. When no kind fits, the tip is one for any
+  Students, recent graduates, and people who chose an internship also get
+  tips for students. When no kind fits, the tip is one for any
   job (for example Skills Bootcamps). A tip for 1 nation only goes only to
   people in that nation; with no known place, a tip for England can go, and
   its line says "England only". The tip changes each week. People can take

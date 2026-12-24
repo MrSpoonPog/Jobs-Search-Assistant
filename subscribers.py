@@ -1807,12 +1807,13 @@ NATIONS = {"uk", "england", "scotland", "wales", "northern ireland"}
 def job_fields(prefs):
     """The kinds of job that the person wants, in the order of their wanted
     jobs. "students" is added for students, recent graduates and people who
-    want an internship or an entry level job."""
+    want an internship. Not for entry level: a career changer can choose it,
+    and tips such as GitHub's student pack are not for them."""
     found = []
     for want in prefs["wants"]:
         text = joined(norm(want))
         found += [k for k, rx in FIELD_RX.items() if rx.search(text) and k not in found]
-    if (prefs["situation"] in ("student", "graduate") or prefs["level"] in ("intern", "entry")):
+    if prefs["situation"] in ("student", "graduate") or prefs["level"] == "intern":
         found.append("students")
     return found
 
@@ -2311,15 +2312,15 @@ def tips_page(path):
     out = [PAGE_HEAD,
            "        <h1>Tips for your next job</h1>\n",
            "        <p>Free courses, work experience, grants and exam discounts, on the providers' own pages. "
-           "The job email can add 1 of them once a week, for the kind of job that you want.</p>\n",
-           f"        <p>I checked each one on the date that it shows{f' (the newest on {newest.day} {newest:%B %Y})' if newest else ''}. "
+           "The job email can add 1 tip a week for the job that you want.</p>\n",
+           f"        <p>I checked each tip on the date that it shows{f' (the newest on {newest.day} {newest:%B %Y})' if newest else ''}. "
            "Offers can change, so read the page first. I get nothing for these links, "
-           "and I have no link with these providers.</p>\n"]
+           "and I do not work with these providers.</p>\n"]
     shown = [(k, name.capitalize() if k not in ("hr", "it_support") else name, [t for t in tips if k in t["fields"]])
              for k, name in groups]
     shown = [g for g in shown if g[2]]
-    out.append('        <nav aria-label="Kinds of job"><p class="fine">'
-               + " · ".join(f'<a href="#{k}">{escape(n)}</a>' for k, n, _ in shown) + "</p></nav>\n")
+    out.append('        <nav aria-label="Kinds of job"><ul class="jump">'
+               + "".join(f'<li><a href="#{k}">{escape(n)}</a></li>' for k, n, _ in shown) + "</ul></nav>\n")
     for k, name, items in shown:
         out.append(f'        <h2 id="{k}">{escape(name)}</h2>\n        <ul class="tip-list">\n')
         for t in items:
