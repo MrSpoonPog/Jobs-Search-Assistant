@@ -375,7 +375,9 @@ def clean_prefs(p):
              ("full_time", "part_time", "permanent", "contract", "temp")]
 
     return {
-        "first_name": text("first_name", 40),
+        # Not a name with digits, @ / : . < or > (the database refuses them
+        # now; this is for rows from before that rule).
+        "first_name": "" if re.search(r"[0-9@/:.<>]", text("first_name", 40)) else text("first_name", 40),
         "situation": pick("situation", {"student", "graduate", "working", "between",
                                         "career_change", "other"}, "other"),
         "level": pick("level", set(LEVEL_WORDS) | {"any"}, "any"),

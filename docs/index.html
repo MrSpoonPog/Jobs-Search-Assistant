@@ -147,8 +147,8 @@
           <div class="notice warn" id="preview" role="status"></div>
         </form>
 
-        <div class="done" id="done" hidden tabindex="-1">
-          <h2>Check your inbox</h2>
+        <div class="done" id="done" hidden>
+          <h2 id="done-h" tabindex="-1">Check your inbox</h2>
           <p>I sent a link to <strong id="sent-to"></strong>. Open the link. Then press <strong>Confirm</strong> on that page.</p>
           <p>If you are new, I check for job ads at my first run after you press Confirm, early in the morning (UK time).</p>
           <p class="fine">Wrong address? <a href="./" id="again">Send the form again</a> with the correct address.</p>
@@ -271,6 +271,10 @@
       if (!/^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/i.test(email)) {
         return showError(MESSAGES.invalid_email, f.email);
       }
+      // The same rule as the database: every job email shows the first name.
+      if (/[0-9@\/:.<>]/.test(f.first_name.value)) {
+        return showError("Do not use numbers or the characters @ / : . < > in your first name.", f.first_name);
+      }
       if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
       // The same split as subscribers.py: only the first 3 jobs are searched.
       if (f.wants.value.split(/[,;\/\n]| or /).filter((w) => w.trim().length > 1).length > 3) {
@@ -333,7 +337,8 @@
           f.email.select();
         };
         done.hidden = false;
-        done.focus();
+        // The heading, not the whole block, so a screen reader reads it once.
+        document.getElementById("done-h").focus();
       } catch (ex) {
         showError(MESSAGES[ex.message] || "Something went wrong on my side. Try again in a minute.",
                   ex.message === "invalid_email" ? f.email : null);

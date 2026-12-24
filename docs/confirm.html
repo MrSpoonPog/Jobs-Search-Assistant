@@ -50,6 +50,11 @@
         <p>The link is more than 7 days old, you have already used it, or I sent you a newer link. If you already confirmed, you are signed up and you do not need to do anything. If not, send the form again to get a new link.</p>
         <a class="btn" href="./">Go to the form</a>
       </div>
+      <div id="cut" hidden>
+        <h1>This link is not complete</h1>
+        <p>Part of the link is missing. Open the link in your latest email again. If your email app breaks the link, copy all of it into your browser.</p>
+        <a class="btn" href="./">Go to the form</a>
+      </div>
       <div id="fail" hidden>
         <h1>Something went wrong on my side</h1>
         <p>Your link can still work. Nothing has changed yet. Try again in a minute.</p>
@@ -67,14 +72,14 @@
   (function () {
     // Show one block and move focus to its heading, so a screen reader reads the result.
     const show = (id) => {
-      ["ask", "ok", "bad", "fail"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+      ["ask", "ok", "bad", "cut", "fail"].forEach((x) => (document.getElementById(x).hidden = x !== id));
       const h = document.querySelector("#" + id + " h1");
       h.tabIndex = -1;
       h.focus();
     };
     const go = document.getElementById("go");
     const t = JSA.token();
-    if (!t) return show("bad");
+    if (!t) return show("cut");
 
     // Nothing happens until the person presses the button.
     async function confirm(e) {

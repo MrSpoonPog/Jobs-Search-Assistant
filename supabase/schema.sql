@@ -317,7 +317,14 @@ begin
      or length(p_prefs ->> 'wants') > 200
      or length(p_prefs ->> 'skills') > 200
      or length(p_prefs ->> 'exclude') > 160      -- words to leave out (optional)
-     or length(p_prefs ->> 'location') > 60 then
+     or length(p_prefs ->> 'location') > 60
+     -- These fields are text (or null), not a number, a list or an object.
+     or exists (select 1 from jsonb_each(p_prefs) e
+                 where e.key in ('first_name', 'wants', 'skills', 'exclude', 'location')
+                   and jsonb_typeof(e.value) not in ('string', 'null'))
+     -- No digits, @ / : . < or > in a first name: every job email shows it
+     -- ("Hi Sam"), so a stranger must not put a phone number or a link in it.
+     or coalesce(p_prefs ->> 'first_name', '') ~ '[0-9@/:.<>]' then
     return jsonb_build_object('ok', false, 'error', 'invalid_prefs');
   end if;
 

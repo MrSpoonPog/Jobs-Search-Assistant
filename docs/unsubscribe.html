@@ -28,8 +28,12 @@
         <p class="fine">Send all your settings again, not only the changes. Your new settings replace all your earlier settings. They start after you confirm.</p>
       </div>
       <div id="ok" hidden>
-        <h1>Unsubscribed</h1>
-        <p>I deleted your details from my database. You will get no more emails. Good luck with the search.</p>
+        <h1 id="ok-title">Unsubscribed</h1>
+        <p id="ok-text">I deleted your details from my database. You will get no more emails. Good luck with the search.</p>
+      </div>
+      <div id="cut" hidden>
+        <h1>This link is not complete</h1>
+        <p>Part of the link is missing, so I cannot find your details. Open the unsubscribe link in your latest job email again. Every job email has it. If your email app breaks the link, copy all of it into your browser.</p>
       </div>
       <div id="bad" hidden>
         <h1>Nothing to delete</h1>
@@ -47,19 +51,23 @@
   (function () {
     // Show one block and move focus to its heading, so a screen reader reads the result.
     const show = (id) => {
-      ["ask", "ok", "bad"].forEach((x) => (document.getElementById(x).hidden = x !== id));
+      ["ask", "ok", "bad", "cut"].forEach((x) => (document.getElementById(x).hidden = x !== id));
       if (id === "ask") return;
       const h = document.querySelector("#" + id + " h1");
       h.tabIndex = -1;
       h.focus();
     };
     const t = JSA.token();
-    if (!t) return show("bad");
+    if (!t) return show("cut");
     const btn = document.getElementById("go");
     // A button, not an automatic delete: email link scanners open links
     // without a person, and they must not unsubscribe anyone.
     btn.addEventListener("click", async () => {
-      if (!JSA.configured) return show("ok");
+      if (!JSA.configured) {
+        document.getElementById("ok-title").textContent = "Preview mode";
+        document.getElementById("ok-text").textContent = "The database is not connected yet, so nothing was deleted.";
+        return show("ok");
+      }
       btn.disabled = true;
       btn.textContent = "Deleting…";
       try {
