@@ -451,8 +451,20 @@ class Searcher:
         and do not get a check with only NHS and school jobs. With no Reed or
         Adzuna key, NHS Jobs is the main board. Teaching Vacancies and Find an
         apprenticeship are asked once a run or once a place, so they do not count."""
+        return self.room() <= 0
+
+    def room(self):
+        """How many more searches the main boards can make in this run."""
         main = [src for src, ok in (("adzuna", all(self.adzuna)), ("reed", bool(self.reed))) if ok] or ["nhs"]
-        return all(self.calls[src] >= self.limit for src in main)
+        return max(self.limit - self.calls[src] for src in main)
+
+    def need(self, prefs):
+        """How many calls this person's searches (see jobs_for) need from each
+        main board. A search already in the cache needs none."""
+        keys = {(norm(p), "", 0, True) if remote else (norm(p), norm(prefs["location"]), prefs["radius"], False)
+                for p in prefs["wants"] for remote in (False, True)
+                if (prefs["remote"] if remote else not prefs.get("remote_only"))}
+        return len(keys - self.cache.keys())
 
     def search(self, phrase, where, radius, remote=False):
         """Job ads from all boards. Counts in self.answered how many searches
@@ -2551,13 +2563,22 @@ def quality(subs, searcher, st, dry_run):
 
 
 def run_one(sub, db, searcher, st, args, who):
-    """Check one subscriber. Returns sent, nothing, failed or skip."""
+    """Check one subscriber. Returns sent, nothing, failed, skip or later."""
     COUNTS["people reached"] += 1
     prefs = clean_prefs(sub.get("prefs"))
     if not prefs["wants"] or not (args.force or is_due(sub, prefs)):
         COUNTS["people not due"] += 1
         return "skip"
 
+    head = bool(sub.get("last_checked_at")) and not COUNTS["checked before and due"]
+    COUNTS["checked before and due"] += bool(sub.get("last_checked_at"))
+    if searcher.need(prefs) > searcher.room() and not head:
+        # Too few API calls left for all of this person's searches. A check
+        # with only some of them puts the person last: they go first next run.
+        # But the person checked longest ago goes with the calls left: new
+        # sign-ups go first, and could leave too few calls every day.
+        COUNTS["people reached"] -= 1
+        return "later"
     searcher.answered = 0
     found = jobs_for(prefs, searcher)
     if not searcher.answered:
@@ -2666,7 +2687,7 @@ def main():
     print(f"  {len(subs)} active subscribers")
 
     searcher = Searcher(int(st["max_calls_per_source"]), int(st["max_days_old"]))
-    sent = skipped = failed = 0
+    sent = skipped = failed = later = 0
     COUNTS.clear()                           # a test can run main() twice
     EMAILED.clear()
 
@@ -2701,7 +2722,11 @@ def main():
         sent += result == "sent"
         skipped += result == "nothing"
         failed += result == "failed"
+        later += result == "later"
 
+    if later:
+        print(f"  ! {later} not checked: too few API calls left for all their searches - "
+              "they go first on the next run")
     try:
         quality(subs, searcher, st, args.dry_run)
     except Exception as e:                                       # noqa: BLE001

@@ -612,7 +612,11 @@ emails and the rest of the run are not affected.
   all. The people checked longest ago go first, so if the limit stops a run,
   the people not checked go first the next time they are due. Each person costs at
   most 3 calls per source, or 6 with remote. Searches that other people
-  already made in the same run cost nothing. Adzuna's free limits are
+  already made in the same run cost nothing. If too few calls are left for
+  all of a person's searches, that person is not checked with only some of
+  them: they go first on the next run. The log says how many. The person
+  checked longest ago is always checked, with the calls that are left, so
+  nobody waits for ever. Adzuna's free limits are
   usually about 250 calls a day and 2,500 a month for each key, for
   internbot and this together. People are checked only on weekdays, apart
   from the first check of a new person. So most runs that make calls are on
