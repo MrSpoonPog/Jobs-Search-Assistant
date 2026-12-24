@@ -1084,6 +1084,8 @@ def title_share(phrase, title):
     words = _words(phrase)
     if words and all(_title_hit(w, title, words) for w in words):   # "maths teacher" in "Teacher of Mathematics"
         best = 1
+    if trade_name(phrase, title):                                   # "vehicle mechanic" in "MOT Tester"
+        best = 1
     return best
 
 
@@ -1259,6 +1261,32 @@ def _title_hit(word, title, also=()):
     """_hit(), or the other name in SAME_IN_TITLE as a whole word."""
     return _hit(word, title, also) or (
         word in SAME_IN_TITLE and re.search(rf"(?<!\w)(?:{SAME_IN_TITLE[word]})(?!\w)", title) is not None)
+
+
+# Trade names: the same job under another name in a title. Each line is a
+# wanted job (the whole phrase as typed) and the title names of that job:
+# "FLT Driver" is a "forklift driver" job, and "Vehicle Technician", "MOT
+# Tester" and "Motor Mechanic" are "vehicle mechanic" jobs. A title with one
+# of the names is a full title match. Whole phrases, in the title only. Not
+# "technician" alone (a lab, IT, dental or pharmacy technician is not a
+# mechanic), not "Heavy Vehicle Technician", "Forklift Engineer" or
+# "Forklift Trainer". HGV names (Class 1, LGV 1, Cat CE) are not here: in a
+# test, more Class 1 ads pushed a good "HGV 1 Driver" ad out of a full email.
+_NOT_TRAINER = r"(?! (?:trainer|instructor|assessor|mentor)s?(?!\w))"
+TRADE_NAMES = [(re.compile(want), re.compile(names)) for want, names in [
+    (r"(?:fork[- ]?lift|flt)(?: truck)? (?:driver|operator)s?",
+     rf"(?<!\w)(?:fork[- ]?lift|flt)(?: truck)? (?:driver|operator)s?(?!\w){_NOT_TRAINER}"),
+    (r"(?:(?:motor|car|vehicle|motor vehicle|light vehicle) )?mechanics?|(?:(?:motor|light|car) )?vehicle technicians?",
+     r"(?<!\w)(?:(?:motor|car|mobile|vehicle|motor vehicle|light vehicle) mechanics?"
+     r"|(?<!heavy )(?<!goods )(?<!commercial )(?:(?:motor|light|car) )?vehicle technicians?"
+     r"|automotive technicians?|mot (?:tester|technician)s?)(?!\w)"),
+]]
+
+
+def trade_name(phrase, title):
+    """Is the title one of the TRADE_NAMES of the wanted job? title: norm()."""
+    want = re.sub(r"\s+", " ", norm(phrase)).strip()
+    return any(w.fullmatch(want) and t.search(title) for w, t in TRADE_NAMES)
 
 
 # "it" and "hr" are also everyday words ("it is", "37.5 hrs"), so they count
@@ -1577,7 +1605,7 @@ def score(job, prefs):
         # "health care assistant", so any "Assistant" would be a close match.
         jwords = _words(joined(norm(phrase)))
         same = all(in_title(w) or w in SAME_IN_TITLE and _title_hit(w, title, words) for w in words)
-        if share == 1 or same or (jwords and all(in_title(w, jtitle) for w in jwords)):
+        if share == 1 or same or trade_name(phrase, title) or (jwords and all(in_title(w, jtitle) for w in jwords)):
             best = max(best, 45)
         elif share >= 0.5 and all(in_title(w) or in_desc(w) for w in words):   # "Data Engineer"
             best = max(best, 28)                                         # is not a "data analyst" job
