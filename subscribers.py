@@ -2442,12 +2442,12 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
         days = days_ago(j.get("posted"))
         age, ends = age_text(days), closes_text(j)
         nowrap = lambda x: f'<span style="white-space:nowrap">{x}</span>'
-        meta = " · ".join([escape(x) for x in (j["company"], j["location"]) if x and x not in HIDE]
-                          + ([nowrap(age)] if age else []))
+        # "&nbsp;·" keeps each dot at the end of a line, not at the start of the next.
+        meta = "&nbsp;· ".join([escape(x) for x in (j["company"], j["location"]) if x and x not in HIDE]
+                               + ([nowrap(age)] if age else []))
         if ends:
             # A closing date in 7 days or less is in bold, in the brightest text
             # colour: weight, not colour, shows that it matters.
-            # "&nbsp;·" keeps the dot at the end of a line, not at the start of the next.
             # Each part stays on one line, but the text can break at its
             # commas: "closes tomorrow, Fri 25 Dec, at 12:05pm" is too wide
             # for a 320px phone on one line.
@@ -2456,8 +2456,8 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
         new = (f'<span style="font:600 13px {F};color:{C["accent"]}">New</span>&nbsp; '
                if days is not None and days <= 2 else "")
         # The pay and the job type each stay on one line.
-        why = " · ".join(nowrap(escape(w)) if w.startswith("£") or w in (job_type(j), j.get("pay_text")) else escape(w)
-                         for w in reasons(j))
+        why = [nowrap(escape(w)) if w.startswith("£") or w in (job_type(j), j.get("pay_text")) else escape(w)
+               for w in reasons(j)]
         url = escape(j["url"], quote=True)
         also = ""
         if more := j.get("more"):
@@ -2466,15 +2466,18 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
             also = (f'\n  <p style="font:17px/1.5 {F};color:{C["text"]};margin:4px 0 0">'
                     f'{escape(more_text(more, j))}: {places}</p>')
         name, home = CREDIT.get(j.get("source"), ("", ""))
-        credit = (f'{"&nbsp;· " if meta else ""}<a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">'
-                  f'{name}</a>' if name else "")
+        # The credit is the last fact, after the why line, as in the plain
+        # text: the facts that help the person choose come first.
+        if name:
+            why.append(f'<a href="{home}" style="color:{C["muted"]};text-decoration:underline;white-space:nowrap">{name}</a>')
+        why = "&nbsp;· ".join(why)
+        facts = f'\n  <p style="font:17px/1.5 {F};color:{C["text"]};margin:4px 0 0">{meta}</p>' if meta else ""
+        why = f'\n  <p style="font:400 15px/1.5 {F};color:{C["muted"]};margin:4px 0 0">{why}</p>' if why else ""
         # The title is a heading, so a screen reader can jump from job to job,
         # and each job's details come after its title, as in the plain text.
         rows.append(f"""
 <tr><td style="padding:20px 0;border-top:1px solid {C['rule']};word-wrap:break-word">
-  <h2 style="margin:0;font:600 21px/1.3 {F};color:{C['head']}">{new}<a href="{url}" style="font:600 21px/1.3 {F};{title_link}">{escape(j['title'])}</a></h2>
-  <p style="font:17px/1.5 {F};color:{C['text']};margin:4px 0 0">{meta}{credit}</p>
-  <p style="font:400 15px/1.5 {F};color:{C['muted']};margin:4px 0 0">{why}</p>{also}
+  <h2 style="margin:0;font:600 21px/1.3 {F};color:{C['head']}">{new}<a href="{url}" style="font:600 21px/1.3 {F};{title_link}">{escape(j['title'])}</a></h2>{facts}{why}{also}
 </td></tr>""")
 
     support = ""
