@@ -542,7 +542,10 @@ Salaries:
   or a figure with no unit that is less than £5,000. A Teaching Vacancies
   figure with "FTE" or "pro rata" still shows in the email ("£26,016 pro
   rata"), but it gives no points and the lowest salary filter does not use
-  it.
+  it. The same for a Teaching Vacancies figure whose unit is only in the
+  feed's unit field ("£13.69" with the unit "HOUR" shows as "£13.69 an
+  hour"). A part added with "plus £" or "+ £" is not part of the range:
+  "£32.25 per hour plus £7.85 per hour holiday pay" is £32.25 an hour.
 - Find an apprenticeship: I use only a set yearly wage. "Apprenticeship
   minimum wage" and "competitive salary" have no figure. With no set wage,
   the email says "apprentice minimum wage" or "National Minimum Wage" when

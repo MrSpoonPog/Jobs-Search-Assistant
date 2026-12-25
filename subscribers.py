@@ -780,15 +780,15 @@ class Searcher:
         addr = (spot.get("address") or {}) if isinstance(spot, dict) else {}
         addr = addr if isinstance(addr, dict) else {}
         org = x.get("hiringOrganization") or {}
-        pay = (x.get("baseSalary") or {}).get("value") or {}
-        pay = pay.get("value") if isinstance(pay, dict) else pay
+        box = (x.get("baseSalary") or {}).get("value") or {}
+        pay = box.get("value") if isinstance(box, dict) else box
         job = base.mk(x.get("title"), clean(org.get("name") if isinstance(org, dict) else "") or "Unknown",
                       x.get("url") or "", town_name(addr.get("addressLocality") or addr.get("addressRegion")),
                       posted, "schools", None, x.get("description"))
         # Only the first line: the lines after it are pay scales ("MPS 1-6").
         first = re.split(r"[\r\n]", str(pay or ""))[0]
         job["salary_min"], job["salary_max"] = pay_range(first)
-        job["pay_text"] = "" if job["salary_min"] else pro_rata_text(first)
+        job["pay_text"] = "" if job["salary_min"] else pro_rata_text(first) or hour_text(first, box)
         set_closing(job, ends)
         kinds = x.get("employmentType") or []
         job["types"] = {SCHOOL_TYPES[t] for t in ([kinds] if isinstance(kinds, str) else kinds) if t in SCHOOL_TYPES}
@@ -908,15 +908,28 @@ def pro_rata_text(text):
     return f"£{int(low):,}" + (f"-£{int(top):,}" if top > low else "") + " pro rata"
 
 
+def hour_text(first, box):
+    """ "£13.69" with unitText "HOUR" -> "£13.69 an hour": the unit is only in
+    unitText. Shown only, as with pro_rata_text: it gives no points and does
+    not remove an ad (a known pay gives points also on a weak title match).
+    "" for any other pay."""
+    if not (isinstance(box, dict) and box.get("unitText") == "HOUR"):
+        return ""
+    low, top = pay_range(first + " an hour")
+    return (f"£{low:.2f}" + (f"-£{top:.2f}" if top > low else "") + " an hour") if low else ""
+
+
 def pay_range(text):
     """ "£28392.00 to £31157.00" -> (28392.0, 31157.0); "£12.21 an hour" ->
     (12.21, 12.21). (None, None) when there is no figure, or for a day, week,
     month or session rate, or a full-time figure for a part-time job ("pro
-    rata", "FTE"): those do not compare with a yearly salary."""
+    rata", "FTE"): those do not compare with a yearly salary. An added part
+    is not the low end: "£32.25 per hour plus £7.85 holiday pay" -> (32.25, 32.25)."""
     t = norm(text)
     if re.search(r"(?<!\w)(?:day|daily|week|weekly|month|monthly|session|sessional|pro[ -]rata|fte)(?!\w)", t):
         return None, None
-    nums = [float(x.replace(",", "")) for x in re.findall(r"£\s?(\d[\d,]*(?:\.\d+)?)", t)][:2]
+    main = re.split(r"(?:(?<!\w)plus|\+)\s*£", t)[0]
+    nums = [float(x.replace(",", "")) for x in re.findall(r"£\s?(\d[\d,]*(?:\.\d+)?)", main)][:2]
     if not nums:
         return None, None
     low, top = min(nums), max(nums)
