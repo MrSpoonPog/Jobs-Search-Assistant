@@ -401,13 +401,13 @@
    "title": "Sector-based work academy",
    "cost": "Free",
    "who": "People on benefits in England or Scotland, through their work coach",
-   "what": "Ask your work coach about up to 6 weeks of training and work experience, then a job interview. You keep your benefits.",
+   "what": "Ask your work coach about up to 6 weeks of training and work experience, then a job interview or help with the employer's application process.",
    "url": "https://www.gov.uk/guidance/universal-credit-and-jobseekers-allowance-jsa-back-to-work-schemes#sector-based-work-academy-programmes-swaps",
    "nations": [
     "england",
     "scotland"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened",
    "situations": [
@@ -450,12 +450,12 @@
    "title": "Teacher training bursaries",
    "cost": "Bursary of £5,000 to £18,000, or scholarship of £12,000 or £20,000",
    "who": "Postgraduate trainees in England in eligible subjects, for courses from August 2027",
-   "what": "Trainee teachers in chemistry, computing, maths, physics, languages and some other subjects can get a bursary that they do not pay back.",
+   "what": "Trainee teachers in chemistry, computing, maths, physics, languages and some other subjects can get a bursary.",
    "url": "https://www.gov.uk/government/publications/funding-initial-teacher-training-itt/funding-initial-teacher-training-itt-2027-to-2028-academic-year",
    "nations": [
     "england"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -466,8 +466,8 @@
    ],
    "title": "Teacher degree apprenticeship",
    "cost": "Paid job with study",
-   "who": "Age 16 or over in England, with GCSE English and maths at grade 4 or above, and A levels",
-   "what": "Train to teach without a degree. You work in a school, get paid, and study for your degree.",
+   "who": "Age 16 or over, a resident of England for the last 3 years or more, with GCSE English and maths at grade 4 or above, and A levels",
+   "what": "Train to teach without a degree.",
    "url": "https://www.gov.uk/find-teacher-training-courses",
    "nations": [
     "england"
@@ -478,7 +478,7 @@
     "entry",
     "junior"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -538,12 +538,11 @@
    ],
    "title": "Government legal trainee solicitor scheme",
    "cost": "Paid job with study",
-   "who": "People in England or Wales who want to qualify as a solicitor in a government legal team",
+   "who": "People who want to qualify as a solicitor in a government legal team. Places include London and Leeds",
    "what": "Train as a solicitor in a government department, which has its own funding for the Solicitors Qualifying Examination (SQE). Applications should open in April 2027.",
    "url": "https://www.gov.uk/guidance/government-legal-service-gls-legal-trainee-scheme-how-to-apply",
    "nations": [
-    "england",
-    "wales"
+    "uk"
    ],
    "levels": [
     "any",
@@ -551,7 +550,7 @@
     "entry",
     "junior"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -580,14 +579,14 @@
    ],
    "title": "Extra pay for shortage subject teachers",
    "cost": "Payment of £2,000 to £6,000",
-   "who": "Teachers in England in their first 5 years at an eligible state-funded secondary school, who teach chemistry, computing, maths or physics",
+   "who": "Teachers in England in their first 5 years of teaching as a qualified teacher, at an eligible state-funded secondary or special school, who teach chemistry, computing, maths or physics",
    "what": "Claim a payment if you teach an eligible subject at an eligible school. You can claim from 1 March to 31 May 2027.",
    "url": "https://www.gov.uk/guidance/targeted-retention-incentive-payments-for-school-teachers",
    "nations": [
     "england"
    ],
    "only_for_teachers": true,
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "2027-05-31",
    "check": "opened"
   },
