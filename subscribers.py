@@ -1387,9 +1387,13 @@ def _hit(word, text, also=()):
 # Needs Teaching Assistant" are "SEN teaching assistant" jobs ("sen" is a short
 # word, so it must be a whole word, and "send" is not "sen"), and a "SENDCo"
 # is a "SENCO". Not in an ad text: "send" there is often "send your CV".
+# In Scotland the name is "ASN" (additional support needs), and in Wales "ALN"
+# (additional learning needs): an "Additional Support Needs Assistant" is an
+# "ASN assistant" job.
 _SPECIAL = r"special (?:educational )?needs?"
 SAME_IN_TITLE = {"maths": "mathematics", "math": "mathematics", "mathematics": "maths?",
-                 "sen": rf"send|{_SPECIAL}", "send": rf"sen|{_SPECIAL}", "senco": r"sendcos?", "sendco": r"sencos?"}
+                 "sen": rf"send|{_SPECIAL}", "send": rf"sen|{_SPECIAL}", "senco": r"sendcos?", "sendco": r"sencos?",
+                 "asn": r"additional support needs?", "aln": r"additional learning needs?"}
 
 
 def _title_hit(word, title, also=()):
@@ -1408,6 +1412,13 @@ def _title_hit(word, title, also=()):
 # "Forklift Trainer". HGV names (Class 1, LGV 1, Cat CE) are not here: in a
 # test, more Class 1 ads pushed a good "HGV 1 Driver" ad out of a full email.
 _NOT_TRAINER = r"(?! (?:trainer|instructor|assessor|mentor)s?(?!\w))"
+# Names of RE (religious education) in a title: "Religious Studies",
+# "Philosophy, Religion & Ethics", "RS", and in Scotland "RPE" and "RMPS".
+# "re" only as a word: not "Re-advertised", "Re: maternity cover", "We're" or
+# "RES". Not "PRE" ("Pre-School") and not "RSE" (sex education).
+_RE_WANT = r"re|rs|rpe|rmps|religious (?:education|studies)"
+_RE_NAME = (r"(?<!['\u2019])re(?![-:'\u2019])(?!\s*advert)|rs|rpe|rmps|religious (?:education|studies)"
+            r"|religious,? (?:and )?moral|philosophy,? (?:and |& )?religion|religion,? (?:and |& )?philosophy")
 TRADE_NAMES = [(re.compile(want), re.compile(names)) for want, names in [
     (r"(?:fork[- ]?lift|flt)(?: truck)? (?:driver|operator)s?",
      rf"(?<!\w)(?:fork[- ]?lift|flt)(?: truck)? (?:driver|operator)s?(?!\w){_NOT_TRAINER}"),
@@ -1415,6 +1426,44 @@ TRADE_NAMES = [(re.compile(want), re.compile(names)) for want, names in [
      r"(?<!\w)(?:(?:motor|car|mobile|vehicle|motor vehicle|light vehicle) mechanics?"
      r"|(?<!heavy )(?<!goods )(?<!commercial )(?:(?:motor|light|car) )?vehicle technicians?"
      r"|automotive technicians?|mot (?:tester|technician)s?)(?!\w)"),
+    # Short forms, both ways: a "TA" is a "Teaching Assistant", and an "LSA"
+    # (Learning Support Assistant) does the same work. An "HLTA" (Higher Level
+    # Teaching Assistant) is a teaching assistant job, but a plain TA job is not
+    # an HLTA job. "HCA" is "Healthcare Assistant" (not "HCA Healthcare", a
+    # hospital group) and "ODP" "Operating Department Practitioner". Not a
+    # trainer of teaching assistants ("Teaching Assistant Course Tutor"), and
+    # not a "Talent Acquisition (TA)" job.
+    (r"(?:ta|teaching assistant|lsa|learning support assistant)s?",
+     r"^(?!.*(?<!\w)(?:trainer|consultant|assessor|lecturer|recruiter|talent|business partner"
+     r"|(?:course|apprenticeship|qualification) tutor)s?(?!\w)).*?"
+     r"(?<!\w)(?:tas?|teaching assistants?|lsas?|learning support assistants?|hltas?|higher level teaching assistants?)(?!\w)"),
+    (r"(?:hlta|higher level teaching assistant)s?", r"(?<!\w)(?:hltas?|higher level teaching assistants?)(?!\w)"),
+    (r"(?:hca|health ?care assistant)s?", r"(?<!\w)(?:hcas?(?!\w)(?! healthcare)|health ?care assistants?(?!\w))"),
+    (r"(?:odp|operating department practitioner)s?", r"(?<!\w)(?:odps?|operating department practitioners?)(?!\w)"),
+    # One way only: "RGN" finds "Registered (General) Nurse", "RMN" "(Registered)
+    # Mental Health Nurse" and "GP" "General Practitioner". In a title "RGN" and
+    # "RMN" are often what the job asks for ("Care Home Manager (RGN)"): in a
+    # test "registered nurse" then found that manager ad and pushed 2 good nurse
+    # ads out of a full email. "GP" is often the place ("Paramedic (GP)",
+    # "Clinical Pharmacist - GP"), so "general practitioner" does not find "GP".
+    # Not an RMN or learning disability nurse post for "RGN", and no lecturer.
+    (r"rgns?", r"^(?!.*(?<!\w)(?:rmns?|rnlds?|lecturers?)(?!\w)).*?(?<!\w)registered (?:general )?nurses?(?!\w)"),
+    (r"rmns?", r"^(?!.*(?<!\w)lecturers?(?!\w)).*?(?<!\w)(?:registered )?mental health nurses?(?!\w)"),
+    (r"gps?", r"(?<!\w)general practitioners?(?!\w)"),
+    # "PA" is "Personal Assistant", both ways. Not "Physician Associate (PA)",
+    # "Personal Adviser (PA)", "Production Assistant (PA)", a "PA System" or a
+    # sound engineer, "10 PAs" (programmed activities) or a sum ("£24,000 pa",
+    # "£24,000 (FTE) pa").
+    (r"(?:pa|personal assistant)s?",
+     r"^(?!.*(?:physicians?'? (?:associate|assistant)|anaesthesia associate|personal advis[eo]r|production assistant"
+     r"|(?<!\w)(?:sound|audio)(?!\w)|(?<!\w)pa (?:system|hire)s?(?!\w))).*?"
+     r"(?<!\w)(?:(?<!\d )(?<!\dk )(?<!\) )pas?|personal assistants?)(?!\w)"),
+    # RE teacher: "Teacher of Religious Studies" and "Religious Studies
+    # Teacher" are "RE teacher" jobs, and "Teacher of RE" is a "religious
+    # studies teacher" job. Only with "teacher" in the title: "Head of
+    # Religious Studies" is not a close match, as for "Head of Mathematics".
+    (rf"(?:{_RE_WANT}) teachers?|teachers? of (?:{_RE_WANT})",
+     rf"^(?=.*(?<!\w)teachers?(?!\w)).*(?<!\w)(?:{_RE_NAME})(?!\w)"),
 ]]
 
 
