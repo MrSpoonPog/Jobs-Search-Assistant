@@ -132,6 +132,9 @@ NHS_COUNTRY = {"England": "GB-ENG", "Scotland": "GB-SCT", "Wales": "GB-WLS"}
 NHS_UNPAID = {"voluntary", "honorary"}          # contract types with no pay
 NHS_TYPES = {"permanent": "permanent", "fixed-term": "contract", "bank": "temp", "locum": "temp"}
 SCHOOL_TYPES = {"FULL_TIME": "full_time", "PART_TIME": "part_time", "TEMPORARY": "temp"}
+# A Find an apprenticeship wage with no figure, as the email says it.
+# "CompetitiveSalary" tells nothing about the pay, so it shows nothing.
+APPRENTICE_WAGE = {"ApprenticeshipMinimum": "apprentice minimum wage", "NationalMinimum": "National Minimum Wage"}
 # "Leeds" is a city and a village in Kent: take the biggest place of that name.
 PLACE_RANK = {"City": 0, "Town": 1, "Other Settlement": 2, "Suburban Area": 3, "Village": 4, "Hamlet": 5}
 # Short names that people use for a city or a big town. postcodes.io knows only
@@ -769,7 +772,9 @@ class Searcher:
                       x.get("url") or "", town_name(addr.get("addressLocality") or addr.get("addressRegion")),
                       posted, "schools", None, x.get("description"))
         # Only the first line: the lines after it are pay scales ("MPS 1-6").
-        job["salary_min"], job["salary_max"] = pay_range(re.split(r"[\r\n]", str(pay or ""))[0])
+        first = re.split(r"[\r\n]", str(pay or ""))[0]
+        job["salary_min"], job["salary_max"] = pay_range(first)
+        job["pay_text"] = "" if job["salary_min"] else pro_rata_text(first)
         set_closing(job, ends)
         kinds = x.get("employmentType") or []
         job["types"] = {SCHOOL_TYPES[t] for t in ([kinds] if isinstance(kinds, str) else kinds) if t in SCHOOL_TYPES}
@@ -865,10 +870,28 @@ class Searcher:
         wage = v.get("wage") or {}
         amount = wage.get("wageAmount") if wage.get("wageType") == "Custom" else None
         job["salary_min"] = job["salary_max"] = amount if isinstance(amount, (int, float)) and amount >= 5000 else None
+        # With no set wage, the email says which minimum wage the ad pays.
+        job["pay_text"] = "" if job["salary_min"] else APPRENTICE_WAGE.get(wage.get("wageType"), "")
         set_closing(job, ends)
         job["types"] = set()
         job["remote"] = False
         return tidy(job)
+
+
+PRO_RATA = re.compile(r"(?<!\w)(?:pro[ -]rata|fte|full[ -]time equivalent)(?!\w)")
+
+
+def pro_rata_text(text):
+    """ "£26,016.00 Annually (FTE)" -> "£26,016 pro rata". The email shows
+    this full-time yearly pay, but it does not remove an ad (see pay_range).
+    "" for any other text."""
+    t = norm(text)
+    if not PRO_RATA.search(t):
+        return ""
+    low, top = pay_range(PRO_RATA.sub(" ", t))
+    if not low or low < 5000:
+        return ""
+    return f"£{int(low):,}" + (f"-£{int(top):,}" if top > low else "") + " pro rata"
 
 
 def pay_range(text):
@@ -1702,6 +1725,8 @@ def score(job, prefs):
         why.append(f"£{int(low):,}" + (f"-£{int(top):,}" if top > low else ""))
     elif hourly:
         why.append(f"£{low:.2f}" + (f"-£{top:.2f}" if top > low else "") + " an hour")
+    elif job.get("pay_text"):
+        why.append(job["pay_text"])        # shown only: it gives no points and removes no ad
 
     # 4. Job type, where the board tells us.
     # Compare each group on its own: "full-time" says nothing about "permanent".
@@ -2263,7 +2288,7 @@ def reasons(job):
     "title match · junior · £24,000 · full-time, permanent · mentions SQL"."""
     why = [w for w in job["why"] if w != "new"][:4]
     if kind := job_type(job):
-        pay = [i + 1 for i, w in enumerate(why) if w.startswith("£")]
+        pay = [i + 1 for i, w in enumerate(why) if w.startswith("£") or w == job.get("pay_text")]
         rest = [i for i, w in enumerate(why) if w.startswith("mentions ") or w == "remote"]
         why.insert((pay or rest or [len(why)])[0], kind)
     return why
@@ -2370,7 +2395,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
         new = (f'<span style="font:600 13px {F};color:{C["accent"]}">New</span>&nbsp; '
                if days is not None and days <= 2 else "")
         # The pay and the job type each stay on one line.
-        why = " · ".join(nowrap(escape(w)) if w.startswith("£") or w == job_type(j) else escape(w)
+        why = " · ".join(nowrap(escape(w)) if w.startswith("£") or w in (job_type(j), j.get("pay_text")) else escape(w)
                          for w in reasons(j))
         url = escape(j["url"], quote=True)
         also = ""

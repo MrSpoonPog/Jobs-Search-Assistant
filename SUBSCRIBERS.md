@@ -539,9 +539,15 @@ Salaries:
   £12.21 to £55.68.) A whole figure with no unit, such as "£17", stays
   unknown. I do not use a day, week, month or
   session rate, a full-time figure for a part-time job ("pro rata", "FTE"),
-  or a figure with no unit that is less than £5,000.
+  or a figure with no unit that is less than £5,000. A Teaching Vacancies
+  figure with "FTE" or "pro rata" still shows in the email ("£26,016 pro
+  rata"), but it gives no points and the lowest salary filter does not use
+  it.
 - Find an apprenticeship: I use only a set yearly wage. "Apprenticeship
-  minimum wage" and "competitive salary" have no figure.
+  minimum wage" and "competitive salary" have no figure. With no set wage,
+  the email says "apprentice minimum wage" or "National Minimum Wage" when
+  the ad says so (no points, no filter); a "competitive salary" shows
+  nothing.
 
 Closing dates:
 
