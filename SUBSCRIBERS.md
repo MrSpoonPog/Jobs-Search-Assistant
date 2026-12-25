@@ -293,7 +293,9 @@ It shows each address that it changed. If it shows no rows, check the address.
   day. If it finds a match, the first email goes out then.
 - **After that**, on their days: every weekday, Mondays and Thursdays, or Mondays.
   If a day is missed (for example, the API limit stopped the run), they get
-  checked on the next weekday.
+  checked on the next weekday. Each person is checked once on each UK day,
+  and not twice in 12 hours: a run that starts late, or a run by hand at
+  noon, does not stop the next morning's email.
 - **No new jobs, no email.** A job ad is not sent to the same person again
   for 90 days: not the same link, and not the same title and company in the
   same town (a re-post). The same title and company in any town is held back

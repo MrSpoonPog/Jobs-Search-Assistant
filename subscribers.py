@@ -441,13 +441,17 @@ def is_due(sub, prefs):
     last = max(seen) if seen else None
     if last is None:
         return True                      # first check is at the next run
-    if NOW - last < timedelta(hours=20):
-        return False                     # stops doubles if the run is repeated
+    # One check on each UK day: a repeated run sends no second email. Not
+    # "20 hours": after a run that GitHub started 4 hours late, or a re-run
+    # by hand at noon, the next morning's run skipped everyone checked then.
+    # The 12 hours stop 2 emails close together after a run late at night.
+    if last.astimezone(UK).date() >= TODAY or NOW - last < timedelta(hours=12):
+        return False
     freq = prefs["frequency"]
-    if NOW.weekday() in SEND_DAYS[freq]:
+    if TODAY.weekday() in SEND_DAYS[freq]:          # the UK day, as above
         return True
     # A missed day is made up on the next weekday, not a week later.
-    return NOW.weekday() < 5 and NOW - last >= CATCH_UP[freq] - timedelta(hours=4)
+    return TODAY.weekday() < 5 and NOW - last >= CATCH_UP[freq] - timedelta(hours=4)
 
 
 # ----------------------------------------------------------------------------
@@ -2936,7 +2940,8 @@ def main():
     subs = db.active_subscribers()
     # The cap is for the day, not for each run: a second run on the same day
     # (a re-run, or a manual run) sent 50 more, and with the confirmation
-    # emails that went past Resend's 100 a day. 20 hours, as in is_due().
+    # emails that went past Resend's 100 a day. 20 hours, not the UK day, so
+    # that room for confirmation emails stays after a late run.
     recent = NOW - timedelta(hours=20)
     sent_before = sum(1 for x in subs if (parse_date(x.get("last_sent_at")) or recent) > recent)
     cap = max(0, int(st["max_emails_per_run"]) - sent_before)
