@@ -201,7 +201,7 @@
    "nations": [
     "england"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -229,7 +229,7 @@
     "entry",
     "junior"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -246,7 +246,7 @@
    "nations": [
     "england"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -259,7 +259,7 @@
    ],
    "title": "Jobcentre work experience",
    "cost": "Free (you keep your benefits)",
-   "who": "People in England, Scotland or Wales on Universal Credit or Jobseeker's Allowance, of any age",
+   "who": "People on Universal Credit or Jobseeker's Allowance, of any age",
    "what": "Ask your work coach about a placement of 2 to 8 weeks. Examples are an office, a shop or a restaurant.",
    "url": "https://www.gov.uk/guidance/universal-credit-and-jobseekers-allowance-jsa-back-to-work-schemes#work-experience",
    "nations": [
@@ -267,7 +267,7 @@
     "scotland",
     "wales"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened",
    "situations": [
@@ -289,7 +289,7 @@
    "nations": [
     "england"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "2027-07-31",
    "check": "opened"
   },
@@ -335,12 +335,12 @@
    "title": "Free basic digital skills course",
    "cost": "Free",
    "who": "Age 19 or over in England, without essential digital skills",
-   "what": "Get a free qualification in the basic computer skills that most office jobs need.",
+   "what": "Get a free qualification in the basic computer skills that most jobs need.",
    "url": "https://www.gov.uk/guidance/free-qualifications-for-adults-with-low-digital-skills",
    "nations": [
     "england"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -359,7 +359,7 @@
    "nations": [
     "england"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -373,7 +373,7 @@
    "title": "Government research placement year",
    "cost": "Paid, about £25,000 (£28,000 in London)",
    "who": "Students on a degree with at least half maths or other number-based modules, who return for a final year",
-   "what": "Spend a paid year in a government department and use the maths, statistics or programming from your degree. Applications usually open from January to March.",
+   "what": "Spend a paid year in a government department, for students interested in a career in government analysis. Applications usually open from January to March.",
    "url": "https://www.gov.uk/guidance/government-operational-research-service-sandwich-student-scheme",
    "nations": [
     "uk"
@@ -381,7 +381,7 @@
    "situations": [
     "student"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -401,7 +401,7 @@
    "situations": [
     "student"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -421,7 +421,7 @@
    "situations": [
     "student"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "2027-03-21",
    "check": "opened"
   },
@@ -465,7 +465,7 @@
     "scotland",
     "wales"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened",
    "situations": [
@@ -544,7 +544,7 @@
     "entry",
     "junior"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -561,7 +561,7 @@
    "nations": [
     "uk"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -572,7 +572,7 @@
    ],
    "title": "Government legal trainee solicitor scheme",
    "cost": "Paid job with study",
-   "who": "People who want to qualify as a solicitor in a government legal team. Places include London and Leeds",
+   "who": "People who want to qualify as a solicitor in a government legal team",
    "what": "Train as a solicitor in a government department, which has its own funding for the Solicitors Qualifying Examination (SQE). Applications should open in April 2027.",
    "url": "https://www.gov.uk/guidance/government-legal-service-gls-legal-trainee-scheme-how-to-apply",
    "nations": [
@@ -602,7 +602,7 @@
     "england"
    ],
    "only_for_teachers": true,
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "2027-05-31",
    "check": "opened"
   },
@@ -638,7 +638,7 @@
     "england"
    ],
    "only_for_teachers": true,
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -655,7 +655,7 @@
    "nations": [
     "england"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened",
    "situations": [
@@ -683,7 +683,7 @@
     "entry",
     "junior"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -714,7 +714,7 @@
     "entry",
     "junior"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -727,7 +727,7 @@
    ],
    "title": "Defence science apprenticeships",
    "cost": "Paid job with study (pay in each job ad)",
-   "who": "Age 18 or over, for places in England, mostly near Salisbury or Fareham",
+   "who": "Age 18 or over, for places mostly near Salisbury or Fareham, in England",
    "what": "Train and earn in science, engineering or software at the Defence Science and Technology Laboratory. Places are on Civil Service Jobs from December to March.",
    "url": "https://www.gov.uk/guidance/become-an-apprentice-at-dstl",
    "nations": [
@@ -739,7 +739,7 @@
     "entry",
     "junior"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   },
@@ -756,7 +756,7 @@
    "nations": [
     "uk"
    ],
-   "checked": "2026-12-24",
+   "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
   }
