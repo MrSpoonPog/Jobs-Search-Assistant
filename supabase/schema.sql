@@ -121,12 +121,16 @@ grant select, insert, update, delete on public.sent_jobs   to service_role;
 -- private helpers (not reachable through the API)
 -- ----------------------------------------------------------------------------
 
+-- Every function sets search_path to "pg_catalog, pg_temp", not to ''.
+-- With '', PostgreSQL looks in pg_temp FIRST for type names, so a session
+-- could make "text" its own type and run its code as the owner of the function.
+
 create or replace function private.setting(p_key text)
 returns text
 language sql
 stable
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
   select value from private.settings where key = p_key
 $$;
@@ -137,7 +141,7 @@ create or replace function private.h(t text)
 returns text
 language sql
 immutable
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
   select replace(replace(replace(replace(replace(coalesce(t, ''),
          '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), '"', '&quot;'), '''', '&#39;')
@@ -149,7 +153,7 @@ create or replace function private.send_email(p_to text, p_subject text,
 returns void
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_key text;
@@ -191,7 +195,7 @@ create or replace function private.send_confirm_email(p_to text, p_token uuid,
 returns void
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_brand text := coalesce(private.setting('brand_name'), 'Low Noise');
@@ -275,7 +279,7 @@ create or replace function private.mailbox(p text)
 returns text
 language sql
 immutable
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
   select case when split_part(b, '@', 2) in ('gmail.com', 'googlemail.com')
               then replace(split_part(b, '@', 1), '.', '') || '@gmail.com'
@@ -289,7 +293,7 @@ create or replace function public.subscribe(p_email text, p_prefs jsonb,
 returns jsonb
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_email  text := lower(btrim(coalesce(p_email, '')));
@@ -402,7 +406,7 @@ create or replace function public.confirm_subscription(p_token uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 declare
   v_row public.subscribers;
@@ -439,7 +443,7 @@ returns jsonb
 language sql
 stable
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
   select coalesce(
     (select jsonb_build_object(
@@ -463,7 +467,7 @@ create or replace function public.unsubscribe(p_token uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = ''
+set search_path = pg_catalog, pg_temp
 as $$
 begin
   delete from public.subscribers where manage_token = p_token;
