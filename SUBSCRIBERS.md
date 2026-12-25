@@ -86,9 +86,10 @@ the jobs a person wants, or the job titles found.
    - Email forwarding from `jobs@your-domain.co.uk` to an inbox you read.
      Most registrars have this for free. People sometimes reply "stop"; if
      the reply bounces, they often press "Report spam" instead.
-   - If Resend offers click tracking or open tracking for your domain,
-     leave both off. Click tracking changes every link in the email, so the
-     tracking service would get each person's unsubscribe link.
+
+   In Resend, if it offers click tracking or open tracking for your domain,
+   leave both off. Click tracking changes every link in the email, so the
+   tracking service would get each person's unsubscribe link.
 3. Go to **API Keys**, then **Create API Key**, and choose "Sending access".
    Copy the key now: Resend shows it only once. You need it in the next step,
    in step 5, and for a real test on your computer.
@@ -145,7 +146,7 @@ About the money:
 
 **`docs/config.js`** (public, used by the website). Open the file and type
 each value between its empty quotes `""`. Do not delete or change the other
-lines, such as `window.JSA_CONFIG = {` and `brand`: without them the form
+lines, such as `window.JSA_CONFIG = {` and `};`: without them the form
 sends nothing. The lines that you fill in look like this:
 
 ```js
@@ -162,7 +163,8 @@ The pages may connect only to an address that ends in `.supabase.co`
 change `connect-src` in that policy: it is a `<meta>` line near the top of
 `docs/index.html`, `docs/confirm.html`, `docs/unsubscribe.html` and
 `docs/privacy.html`, and in `PAGE_HEAD` in `subscribers.py` (for the tips
-page). Change all 5 the same way.
+page: then make `docs/tips.html` again, see "Updating the tips"). Change
+all 5 the same way.
 
 **`config.json`**, the `subscribers` block (used by the daily emails):
 
@@ -176,7 +178,7 @@ page). Change all 5 the same way.
 | `min_score` | Lowest score that gets sent (35 of 100) |
 | `max_days_old` | Ignore adverts older than this, on all boards (14). Reed, NHS Jobs, Teaching Vacancies and Find an apprenticeship also ignore adverts with no date |
 | `max_calls_per_source` | Most calls to each service in one run (100 each): Reed, Adzuna, NHS Jobs, Teaching Vacancies pages and Find an apprenticeship. postcodes.io gets 5 times this (500) |
-| `max_emails_per_run` | Most job emails in one day (50), for all runs together, so 50 of Resend's 100 a day stay for confirmation emails. A second run on the same day sends only what is left |
+| `max_emails_per_run` | Most job emails in 20 hours (50), for all runs together, so 50 of Resend's 100 a day stay for confirmation emails. A second run in those 20 hours sends only what is left |
 | `max_run_minutes` | (optional) The run stops by itself after this many minutes (22), before GitHub's 30-minute limit. The people not checked go first on the next run |
 
 You must change 3 values in `config.json`: `email_from` (the same sender as
@@ -242,10 +244,11 @@ Branch: `main`, folder: `/docs`. Save. After a minute the page is at
    then **Send subscriber digests**. That step shows how many jobs it found
    for each person.
    To see the job titles too, do the dry run on your computer (see Commands).
-3. Run it again with "Dry run" not ticked. The last line of that step says
-   `sent 1` when your email went out (look in spam too), `nothing new for 1`
+3. Run it again with "Dry run" not ticked. The line that starts with `sent`
+   says `sent 1` when your email went out (look in spam too), `nothing new for 1`
    when no job scored 35 or more (the dry run said `0 to send`), or
-   `failed 1`, with the reason on a line above. A second real run on the same day sends nothing. To
+   `failed 1`, with the reason on a line above. With `failed 1`, the run is
+   red and the last line starts with `RUN FAILED`. A second real run on the same day sends nothing. To
    test again on the same day, use `--only` with `--force` on your computer
    (see Commands). You get only job ads that you did not get before, so a
    repeat test soon after usually sends nothing.
@@ -622,7 +625,7 @@ form):
 
 ### The quality: lines in the log
 
-Just before the last line, each run prints 7 lines that start with
+Just before the line that starts with `sent`, each run prints 7 lines that start with
 `quality:`. They are counts for everyone together, never for one person.
 Compare them from day to day: a big change shows where to look.
 
@@ -690,11 +693,12 @@ digests**.
 
 | The log says | What happened | What to do |
 |---|---|---|
-| `Resend 401`, `Resend 403` or `Resend 422` | Resend refused the email. The text after the number says why | A key problem: make a new key in Resend and put it in the `RESEND_API_KEY` secret. A domain problem: check the domain in Resend and `email_from` in `config.json` |
+| `Resend 401`, `Resend 403` or `Resend 422` | Resend refused the email. The text after the number says why | A key problem: make a new key in Resend and put it in the `RESEND_API_KEY` secret. Also put it in Vault (step 2, point 4), or the confirmation emails stop. A domain problem: check the domain in Resend and `email_from` in `config.json` |
 | `the email service limit is reached` and `sent 0` | Resend's 100 a day was used first (confirmation emails count) | Nothing. The next run sends. If it happens often, lower `confirm_emails_per_day` |
 | `Supabase GET subscribers -> 401` at the end | Wrong `SUPABASE_SERVICE_KEY` | Copy the **secret** key again into the secret |
+| `SUPABASE_URL and SUPABASE_SERVICE_KEY must be set` | A secret is missing, or its name is not correct | Add it as in step 5. Type the name exactly as in the table there |
 | `ConnectionError`, or `Supabase ... -> 5xx` | Supabase did not answer | Open the project in Supabase and check that it runs. If it happens once, the next run tries again |
-| `Adzuna and Reed failed` | Both main boards failed, so the run stopped early | Read the `!` lines above. A `401` or `403` is a key problem. A `429` is the board's own limit: lower `max_calls_per_source` in `config.json`. "did not answer": nothing if it happens once |
+| `the main job boards failed`, often with `Adzuna and Reed failed` above it | Both main boards failed, so the run stopped early | Read the `!` lines above. A `401` or `403` is a key problem. A `429` is the board's own limit: lower `max_calls_per_source` in `config.json`. "did not answer": nothing if it happens once |
 | `Reed refused the key` or `Adzuna refused the key` | That key is wrong or ended | Check the key on the board's developer page |
 | `no history saved` | Emails went, but Supabase did not save them, so the same ads go again | See the `42501` fix in step 7 |
 | `no email sent` and `no job board answered` | Every board was down | Nothing if it happens once. If it repeats, check the keys |
@@ -735,8 +739,8 @@ at the `quality:` lines now and then to see these.
   the run stops, as before, so the people not checked go first on the next
   run. It does not go on with only NHS and school jobs. With no Reed or
   Adzuna key, NHS Jobs takes their place. If both stop because of an error
-  (no answer, a refused key, their limit), the log says `Adzuna and Reed
-  failed` and the run is red.
+  (no answer, a refused key, their limit), the last line says `the main job
+  boards failed` and the run is red.
 - **Credits.** Adzuna's terms ask for a credit on each Adzuna job ad. Each
   Adzuna job ad in a job email shows "Jobs by Adzuna", with a link to
   Adzuna. Do not remove it. NHS Jobs, Teaching Vacancies and Find an
@@ -749,7 +753,7 @@ at the `quality:` lines now and then to see these.
   you must never charge a fee or commission for contacting, interviewing or
   hiring the people who apply. Low Noise does not. Do not remove the line.
 - **Resend free plan:** 100 emails a day, for job emails and confirmation
-  emails together. The runs of one day send at most `max_emails_per_run` (50)
+  emails together. All runs in 20 hours send at most `max_emails_per_run` (50)
   job emails together, so 50 stay for confirmation emails (`confirm_emails_per_day` in the
   database, also 50). Keep the two at 100 or less together. The people not
   emailed go first on the next run, so on a busy Monday some people get
@@ -761,7 +765,8 @@ at the `quality:` lines now and then to see these.
   If one board does not answer, or refuses (for example at its limit), the
   run does not ask it again and uses the other boards for everyone else.
   A board that answers with an error (such as 503) is asked again for the
-  next search. The `board errors` line counts both.
+  next search. For Reed and Adzuna, the `board errors` line counts both.
+  For the other boards it counts only some errors, so read the `!` lines too.
 - **GitHub stops idle schedules.** In a public repo, GitHub turns off
   scheduled workflows after 60 days with no activity in the repo. This
   workflow does not commit, and internbot commits only when it finds a new
@@ -787,7 +792,7 @@ at the `quality:` lines now and then to see these.
   `update private.settings set value = '50' where key = 'confirm_emails_per_day';`
   with your number in place of `50`. Keep the daily cap well under your Resend quota, so the
   job emails still go out. During a flood of fake sign-ups, real people see
-  "busy" until the cap clears.
+  "I have too many sign-ups at the moment" until the cap clears.
 - **One bad row does not stop the run.** If one person's check fails, the log
   shows the error and the run goes on to the next person.
 
