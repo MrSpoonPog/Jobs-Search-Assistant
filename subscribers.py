@@ -177,6 +177,17 @@ INTERNAL_TEXT = re.compile(r"(?<!\w)(?:internal (?:applicants?|candidates?) only
 # settings
 # ----------------------------------------------------------------------------
 
+# The secrets. A key with a line break at the end (a copy and paste) made
+# requests put the whole key in its error text, and the run log is public.
+SECRET_ENV = ("SUPABASE_SERVICE_KEY", "RESEND_API_KEY", "REED_API_KEY", "ADZUNA_APP_ID",
+              "ADZUNA_APP_KEY", "APPRENTICESHIP_API_KEY", "SMTP_PASS")
+
+
+def env(name):
+    """A setting from the environment, with no space or line break at the ends."""
+    return (os.getenv(name) or "").strip()
+
+
 def settings():
     cfg = base.load_json(base.CONFIG_PATH, {}) or {}
     st = {**DEFAULTS, **{k: v for k, v in cfg.get("subscribers", {}).items()
@@ -206,7 +217,8 @@ class DB:
         r = requests.request(method, f"{self.url}/{path}", headers={**self.h, **kw.pop("headers", {})},
                              timeout=TIMEOUT, **kw)
         if r.status_code >= 300:
-            raise RuntimeError(f"Supabase {method} {path.split('?')[0]} -> {r.status_code}: {r.text[:200]}")
+            # safe(): an error that is not caught prints this text in full.
+            raise RuntimeError(f"Supabase {method} {path.split('?')[0]} -> {r.status_code}: {safe(r.text)}")
         return r.json() if r.text else None
 
     def _all(self, path, page=1000):
@@ -469,9 +481,9 @@ class Searcher:
         self.answered = 0
         self.limit = limit
         self.max_days = max_days
-        self.adzuna = (os.getenv("ADZUNA_APP_ID"), os.getenv("ADZUNA_APP_KEY"))
-        self.reed = os.getenv("REED_API_KEY")
-        self.apprentice_key = os.getenv("APPRENTICESHIP_API_KEY")
+        self.adzuna = (env("ADZUNA_APP_ID"), env("ADZUNA_APP_KEY"))
+        self.reed = env("REED_API_KEY")
+        self.apprentice_key = env("APPRENTICESHIP_API_KEY")
         self.places = {}             # place as typed -> map point, or None
         self.points = {}             # postcode -> (latitude, longitude), or None
         self.schools = None          # the Teaching Vacancies list, read once
@@ -2611,7 +2623,7 @@ class SendLimit(Exception):
 
 def send(to, subject, html, text, manage_url, st, once_key=""):
     headers = {"List-Unsubscribe": f"<{manage_url}>"}
-    key = os.getenv("RESEND_API_KEY")
+    key = env("RESEND_API_KEY")
     if key:
         auth = {"Authorization": f"Bearer {key}"}
         if once_key:
@@ -2784,10 +2796,16 @@ def tips_page(path):
 # ----------------------------------------------------------------------------
 
 def safe(e):
-    """Error text for the public log, with any email address and any id taken out."""
+    """Error text for the public log, with any key, email address and id taken out."""
     # An address can hold an apostrophe (o'neil@...), so the part before @ may
     # too. Taking out a little more than the address is safe.
-    text = re.sub(r"[^\s@\"<>]+@[^\s@\"'<>]+", "<email>", str(e))
+    text = str(e)
+    # A service can echo a key in its error text. GitHub hides only the whole
+    # key, and the cut at the end can leave a part of it: take keys out first.
+    for name in SECRET_ENV:
+        if len(env(name)) >= 6:
+            text = text.replace(env(name), "<key>")
+    text = re.sub(r"[^\s@\"<>]+@[^\s@\"'<>]+", "<email>", text)
     # A Supabase error can name the person's row id ("Key (subscriber_id)=(...)").
     text = re.sub(r"(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", "<id>", text)
     return text[:120]
@@ -2930,7 +2948,7 @@ def main():
         preview(args.preview, st)
         return
 
-    url, key = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SERVICE_KEY")
+    url, key = env("SUPABASE_URL"), env("SUPABASE_SERVICE_KEY")
     if not (url and key):
         sys.exit("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set")
     db = DB(url, key)
