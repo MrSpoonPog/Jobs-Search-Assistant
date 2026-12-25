@@ -367,7 +367,8 @@
    "fields": [
     "science",
     "engineering",
-    "data"
+    "data",
+    "software"
    ],
    "title": "Government research placement year",
    "cost": "Paid, about £25,000 (£28,000 in London)",
@@ -400,6 +401,7 @@
    "situations": [
     "student"
    ],
+   "not_for_lsf_excluded_courses": true,
    "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
@@ -486,6 +488,8 @@
    "nations": [
     "england"
    ],
+   "not_for_primary_teachers": true,
+   "not_for_lecturers": true,
    "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"
@@ -525,7 +529,8 @@
     "cyber",
     "software",
     "it_support",
-    "data"
+    "data",
+    "admin"
    ],
    "title": "Civil Service apprenticeships",
    "cost": "Paid job with study",
@@ -599,6 +604,8 @@
     "england"
    ],
    "only_for_teachers": true,
+   "not_for_primary_teachers": true,
+   "not_for_secondary_teachers": true,
    "checked": "2026-12-25",
    "ends": "2027-05-31",
    "check": "opened"
@@ -617,6 +624,8 @@
     "england"
    ],
    "only_for_teachers": true,
+   "not_for_primary_teachers": true,
+   "not_for_lecturers": true,
    "checked": "2026-12-25",
    "ends": "2027-05-31",
    "check": "opened"
@@ -634,7 +643,7 @@
    "nations": [
     "england"
    ],
-   "only_for_teachers": true,
+   "only_for_teachers_leaders": true,
    "checked": "2026-12-25",
    "ends": "no end date shown",
    "check": "opened"

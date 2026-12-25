@@ -2220,7 +2220,7 @@ FIELD_WORDS = {
                    r"personal assistant|homecare\w*|caregiver|reablement",
     "teaching": r"(?:head|school)?teach\w*|tutor|lecturer|early years|nurser(?:y|ies)|"
                 r"childcare|child care|childminder|nann(?:y|ies)|daycare|hlta|lsa|cover supervisor|education|"
-                r"educator|senco|sendco|deputy head\w*|assistant head\w*|"
+                r"educator|senco|sendco|(?:deputy|assistant) head\w*(?! (?:chef|cook|housekeeper|gardener|groundsman|porter|waiter|receptionist|of (?:housekeeping|catering|kitchen|security|maintenance)))|"
                 r"learning support (?:assistant|worker|practitioner)|classroom assistant|learning mentor|"
                 r"pgce|qts",
     "public_sector": r"civil serv\w*|government|council|policy (?:officer|adviser|advisor|analyst)|"
@@ -2289,8 +2289,44 @@ DOCTOR_ONLY_RX = re.compile(
     r"(?:doctors?|dentists?|gps?|physicians?|surgeons?|(?:medical|dental) students?)"
     r"(?!'?s? (?:receptionist|surgery|secretary|admin\w*|practice|associate|assistant|nurse|clerk|coordinator|manager))"
     r"(?![a-z0-9])")
+# A teacher or a leader of a school, a nursery or a childminding setting,
+# for tips with "only_for_teachers_leaders" (national professional
+# qualifications). Not "teaching assistant" or "nursery nurse".
+TEACHER_LEADER_RX = re.compile(
+    r"(?<![a-z0-9])(?:(?:head|school)?teachers?|lecturers?|senco|sendco|(?:deputy|assistant) head\w*(?! (?:chef|cook|housekeeper|gardener|groundsman|porter|waiter|receptionist|of (?:housekeeping|catering|kitchen|security|maintenance)))|"
+    r"(?:nursery|early[ -]years) (?:deputy )?(?:manager|leader|lead)s?|early[ -]years coordinators?|childminders?)"
+    r"(?![a-z0-9])")
 # The optional "only_for_..." tip fields, and the wanted job that each needs.
-ONLY_FOR = {"only_for_teachers": TEACHER_ONLY_RX, "only_for_doctors_dentists": DOCTOR_ONLY_RX}
+ONLY_FOR = {"only_for_teachers": TEACHER_ONLY_RX, "only_for_doctors_dentists": DOCTOR_ONLY_RX,
+            "only_for_teachers_leaders": TEACHER_LEADER_RX}
+# Health jobs whose courses the NHS Learning Support Fund does not cover:
+# medicine and dentistry (the NHS Bursary), pharmacy and healthcare science
+# (travel costs only), pharmacy technician, optometry, psychology and
+# physician associate. Not "dental student" (dental hygiene and dental
+# therapy are on the list), and not "GP receptionist" or "doctor's surgery".
+LSF_EXCLUDED_RX = re.compile(
+    r"(?<![a-z0-9])(?<!vet )(?<!veterinary )(?<!tree )"
+    r"(?:doctors?|dentists?|gps?|surgeons?|medical students?|physicians?(?: associates?)?|"
+    r"pharmacists?|pharmacy (?:students?|technicians?)|(?:clinical|healthcare) scientists?|audiologists?|"
+    r"optometrists?|opticians?|psychologists?)"
+    r"(?!'?s? (?:receptionist|surgery|secretary|admin\w*|practice|assistant|nurse|clerk|coordinator|manager))"
+    r"(?![a-z0-9])")
+# Primary and early years teachers: the teacher training bursaries are for
+# subjects such as chemistry, maths and languages, and the extra pay is for
+# secondary, special school and FE teachers.
+PRIMARY_TEACHER_RX = re.compile(
+    r"(?<![a-z0-9])(?:primary|nursery|early[ -]years|eyfs|reception|infants?|ks ?[12]|key stage [12]) "
+    r"(?:school )?(?:head)?teachers?(?![a-z0-9])")
+# Lecturers and FE teachers: not for tips for school teachers (extra pay at
+# a school, bursaries for training that leads to qualified teacher status).
+LECTURER_RX = re.compile(r"(?<![a-z0-9])(?:lecturers?|(?:fe|further education|college) (?:teachers?|tutors?))(?![a-z0-9])")
+# Secondary teachers: not for tips for FE teachers.
+SECONDARY_TEACHER_RX = re.compile(r"(?<![a-z0-9])(?:secondary|high) (?:school )?(?:head)?teachers?(?![a-z0-9])")
+# The optional "not_for_..." tip fields, and the wanted jobs that each stops.
+# A wanted job that one of these names does not count for that tip, so the
+# tip still goes out for another wanted job ("nurse, doctor").
+NOT_FOR = {"not_for_lsf_excluded_courses": LSF_EXCLUDED_RX, "not_for_primary_teachers": PRIMARY_TEACHER_RX,
+           "not_for_lecturers": LECTURER_RX, "not_for_secondary_teachers": SECONDARY_TEACHER_RX}
 # A wanted job that is an internship or a student placement gets tips for
 # students too. Not "graduate scheme": tips such as GitHub's student pack
 # need a current student.
@@ -2351,7 +2387,7 @@ def tip_problem(t):
         return "an unknown situation"
     if t.get("levels") and not (isinstance(t["levels"], list) and set(t["levels"]) <= set(LEVEL_WORDS) | {"any"}):
         return "an unknown level"
-    for k in ONLY_FOR:
+    for k in [*ONLY_FOR, *NOT_FOR]:
         if k in t and not isinstance(t[k], bool):
             return f"{k} is not true or false"
     if len(str(t["what"]).split()) > 25 or "!" in str(t["what"]) + str(t["title"]):
@@ -2414,11 +2450,16 @@ def pick_tip(sub, prefs, country="", tips=None):
         # keep a tip for the people that it is for: a student grant for
         # students, an apprenticeship not for a person who wants senior jobs,
         # extra pay for teachers not for a teaching assistant, the medical and
-        # dental bursary not for a student nurse.
+        # dental bursary not for a student nurse. A wanted job that a
+        # "not_for_..." field names does not count: then 1 of the other
+        # wanted jobs must give 1 of the tip's kinds of job.
+        wants = [j for j in (joined(norm(w)) for w in prefs["wants"])
+                 if not any(t.get(k) and rx.search(j) for k, rx in NOT_FOR.items())]
         return (here(t) and (not t.get("situations") or prefs["situation"] in t["situations"])
                 and (not t.get("levels") or prefs["level"] in t["levels"])
-                and all(not t.get(k) or any(rx.search(joined(norm(w))) for w in prefs["wants"])
-                        for k, rx in ONLY_FOR.items()))
+                and all(not t.get(k) or any(rx.search(j) for j in wants) for k, rx in ONLY_FOR.items())
+                and (not any(t.get(k) for k in NOT_FOR)
+                     or any(FIELD_RX[f].search(j) for j in wants for f in t["fields"] if f in FIELD_RX)))
 
     # Tips for the person's kinds of job come first. 1 place in the turn is
     # for a tip for any job, and that place has a different one each time.

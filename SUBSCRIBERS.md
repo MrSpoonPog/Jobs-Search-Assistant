@@ -885,7 +885,14 @@ them. Every 3 months or so:
    who want a teacher or lecturer job, not a teaching assistant.
    `"only_for_doctors_dentists": true` (optional) sends it only to people
    who want a doctor or dentist job, not a nurse or a GP receptionist (the
-   NHS Bursary is for medical and dental students). `ends` is
+   NHS Bursary is for medical and dental students).
+   `"only_for_teachers_leaders": true` (optional) sends it only to teachers
+   and to leaders of a school, a nursery or a childminding setting.
+   `"not_for_lsf_excluded_courses"`, `"not_for_primary_teachers"`,
+   `"not_for_secondary_teachers"` and `"not_for_lecturers"` (optional,
+   `true`) stop it for those wanted jobs: a person with one of those jobs
+   gets the tip only for another wanted job of the tip's kind. The rules are
+   `ONLY_FOR` and `NOT_FOR` in `subscribers.py`. `ends` is
    `YYYY-MM-DD` (the tip goes out until that day) or `no end date shown`.
    `check` is `opened`, `opened (official source files)` or `search` (only
    a note for you: the code does not read it). Every other field must be
