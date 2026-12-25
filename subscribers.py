@@ -2324,6 +2324,23 @@ def more_place(post, job):
     return ", ".join(x for x in (post["title"] if post["dup"] != job["dup"] else "", loc) if x) or "another place"
 
 
+def preheader(jobs):
+    """The inbox text after the subject: the best job ad, its employer and its
+    place ("Health Care Assistant at Aire Valley Surgery, Yeadon").
+    The subject gives the number of ads and the place the person asked for;
+    the best ad can be in another town. "Closes today" comes first when the
+    best ad closes today, so a short preview does not cut it off."""
+    top = jobs[0]
+    co = top["company"] if top["company"] not in HIDE else ""
+    loc = top["location"] if top["location"] not in HIDE else ""
+    if loc and re.search(rf"\b{re.escape(loc)}\b", co, re.I):   # "St Leonard's Catholic School, Durham"
+        loc = ""
+    text = top["title"] + (f" at {co}" if co else "") + (f", {loc}" if loc else "")
+    if closes_text(top).startswith("closes today"):
+        text = f"Closes today{' at ' + top['closes_time'] if top.get('closes_time') else ''}: {text}"
+    return text
+
+
 def render(jobs, prefs, manage_url, st, email="", tip=None):
     """The job email. Links are underlined, the only filled shape is none:
     each job title IS the link, so nothing looks clickable that is not."""
@@ -2392,9 +2409,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
     n = len(jobs)
     # The inbox shows this after the subject. Without it, it shows the brand
     # and the heading again. The filler stops the body text from following it.
-    top = jobs[0]
-    pre = escape(top["title"] + (f" at {top['company']}" if top["company"] and top["company"] not in HIDE else "")
-                 + (f", and {n - 1} more" if n > 1 else ""))
+    pre = escape(preheader(jobs))
     # "light only" stops the Gmail apps' dark mode from changing these colours.
     # They ignore "dark". Every colour here is set, so the email stays dark.
     return f"""<!doctype html>
@@ -2405,7 +2420,7 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
 <style>a[x-apple-data-detectors]{{color:inherit!important;text-decoration:none!important;font:inherit!important}}</style>
 <title>{escape(st['brand_name'])}</title></head>
 <body style="margin:0;padding:0;background:{C['bg']}">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">{pre}{'&#847;&zwnj;&nbsp;' * 40}</div>
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:{C['bg']}">{pre}{'&#847;&zwnj;&nbsp;' * 40}</div>
 <!-- Outlook for Windows ignores max-width on a div, so it gets a fixed-width table. -->
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{C['bg']}" lang="en-GB" dir="ltr"><tr><td style="padding:28px 16px">
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
@@ -2441,7 +2456,8 @@ def subject_line(jobs, prefs):
         where = ", remote only"
     elif prefs["remote"]:
         where += " or remote" if prefs["location"] else ", remote included"
-    return f"{n} {what} job ad{'s' if n != 1 else ''}{where} · {NOW:%a} {NOW.day} {NOW:%b}"
+    # The UK date, as in closes_text(): a manual run after 23:00 UTC in summer is the next day.
+    return f"{n} {what} job ad{'s' if n != 1 else ''}{where} · {TODAY:%a} {TODAY.day} {TODAY:%b}"
 
 
 def render_text(jobs, prefs, manage_url, st, email="", tip=None):

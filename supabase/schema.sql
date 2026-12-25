@@ -226,7 +226,7 @@ begin
 <style>a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;font:inherit!important}</style>
 <title>%1$s</title></head>
 <body style="margin:0;padding:0;background:#121815">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">%7$s%8$s</div>
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;color:#121815">%7$s%8$s</div>
 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" border="0" bgcolor="#121815" lang="en-GB" dir="ltr"><tr><td style="padding:28px 16px">
 <!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
   <div style="max-width:600px;margin:0 auto">
@@ -246,9 +246,8 @@ begin
 </body></html>$html$,
     private.h(v_brand), private.h(v_head), private.h(v_line), private.h(v_link), private.h(v_btn),
     private.h(v_foot),
-    private.h(case when p_is_update
-                   then 'Confirm the change to the settings for your job emails. The link works for 7 days.'
-                   else 'Confirm your email address to start your job emails. The link works for 7 days.' end),
+    -- not the subject again: the inbox shows the subject just before it
+    private.h('The link works for 7 days. If you did not ask for this, ignore this email.'),
     -- filler after the preview text, so the inbox does not run on into the body
     repeat('&#847;&zwnj;&nbsp;', 40));
 
