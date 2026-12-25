@@ -16,6 +16,13 @@
   // Nothing happens until the person presses the button.
   let busy = false, lost = false;
   const OFTEN = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" };
+  // Plain words for a failed connection, as on the sign-up form (sign-up.js).
+  const FAIL = {
+    offline: ["No internet connection", "Your link can still work. Connect to the internet. Then press Try again."],
+    network: ["I cannot connect to my server", "Your link can still work. Make sure that you have an internet connection. Then press Try again."],
+    // The server can confirm after the page stops waiting.
+    timeout: ["My server did not answer in time", "It is possible that your confirmation worked. Press Try again to check."],
+  };
 
   // Show the settings that the link applies before the person presses
   // Confirm: a stranger can send the form with someone else's address.
@@ -33,7 +40,10 @@
       dl.append(dt, dd);
     });
     document.getElementById("what-p").hidden = false;
-  }).catch(() => {});   // no list, but the button still works
+  }).catch(() => {
+    // No list, but the button still works. Say why there is no list.
+    if (!busy) document.getElementById("what-none").hidden = false;
+  });
   async function confirm(e) {
     if (busy) return;
     busy = true;
@@ -80,9 +90,8 @@
       // A failed request is not a dead link: the link can still work.
       const h = document.querySelector("#fail h1"), p = document.querySelector("#fail p");
       if (!/^(offline|http_)/.test(e.message)) lost = true;   // no answer: it may have worked
-      if (e.message === "offline") {
-        h.textContent = "No internet connection";
-        p.textContent = "Your link can still work. Connect to the internet. Then press Try again.";
+      if (FAIL[e.message]) {
+        [h.textContent, p.textContent] = FAIL[e.message];
       } else if (!document.getElementById("fail").hidden) {
         h.textContent = "Something went wrong again";
         p.textContent = "Your link can still work. Try again in a few minutes.";
