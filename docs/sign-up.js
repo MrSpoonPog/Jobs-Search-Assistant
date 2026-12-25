@@ -32,6 +32,8 @@
     invalid_prefs: "Tell me at least one job you want.",
     busy: "I have too many sign-ups at the moment. Try again in 1 hour. If you see this message again, try again tomorrow.",
     offline: "There is no internet connection. Connect to the internet. Then try again.",
+    network: "I cannot connect to my server. Make sure that you have an internet connection. Then try again.",
+    timeout: "My server did not answer in time. It is possible that I sent you an email. Look in your inbox. If there is no email from me, try again.",
   };
 
   const submitRow = form.querySelector(".submit-row");
@@ -70,7 +72,7 @@
     if (e.target.getAttribute("aria-invalid") === "true") clearError();
   });
 
-  let sending = false;
+  let sending = false, failed = false;
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (sending) return;   // a second tap while the first send waits
@@ -167,11 +169,14 @@
         f.email.select();
       };
       done.hidden = false;
+      failed = false;
       // The heading, not the whole block, so a screen reader reads it once.
       document.getElementById("done-h").focus();
     } catch (ex) {
-      showError(MESSAGES[ex.message] || "Something went wrong on my side. Try again in a minute.",
-                ex.message === "invalid_email" ? f.email : null);
+      // A second failure must not look the same as the first.
+      showError(MESSAGES[ex.message] || (failed ? "Something went wrong again. Try again in a few minutes."
+                : "Something went wrong on my side. Try again in a minute."), ex.message === "invalid_email" ? f.email : null);
+      failed = true;
     } finally {
       sending = false;
       btn.removeAttribute("aria-disabled");

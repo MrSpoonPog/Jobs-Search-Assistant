@@ -65,7 +65,13 @@
       return await res.json();
     } catch (e) {
       // With no connection, say so: it is not a problem on my side.
-      throw navigator.onLine === false ? new Error("offline") : e;
+      if (navigator.onLine === false) throw new Error("offline");
+      // No answer in 20 seconds: the server possibly did the work.
+      if (e.name === "AbortError") throw new Error("timeout");
+      // fetch gives a TypeError when it cannot connect (bad Wi-Fi, a
+      // blocker, my server down). The phone can still say "online".
+      if (e instanceof TypeError) throw new Error("network");
+      throw e;
     } finally {
       clearTimeout(timer);
     }
