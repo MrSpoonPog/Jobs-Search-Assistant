@@ -1451,6 +1451,41 @@ _NOT_TRAINER = r"(?! (?:trainer|instructor|assessor|mentor)s?(?!\w))"
 _RE_WANT = r"re|rs|rpe|rmps|religious (?:education|studies)"
 _RE_NAME = (r"(?<!['\u2019])re(?![-:'\u2019])(?!\s*advert)|rs|rpe|rmps|religious (?:education|studies)"
             r"|religious,? (?:and )?moral|philosophy,? (?:and |& )?religion|religion,? (?:and |& )?philosophy")
+# Guards for the job families below: words in a title that make it a
+# different job. Whole words only.
+_JOB_LEAD = (r"trainers?|tutors?|assessors?|lecturers?|teachers?|instructors?|recruit\w*|consultants?|managers?"
+             r"|coordinators?|co-ordinators?|officers?|advis[eo]rs?|lead|leads|leaders?|supervisors?|directors?"
+             r"|coach(?:es)?|mentors?")
+# Care: a care job for children, pupils or animals, a job in a shop, salon or
+# garden, a foster carer, or a carers' support worker.
+_CARE_NOT = (rf"{_JOB_LEAD}|educators?|administrators?|schedulers?|nurses?|deputy|customers?|clients?|guests?|animals?|pets?"
+             r"|dogs?|kennels?|cattery|veterinary|vets?|equine|horses?|child\w*|bab(?:y|ies)|nursery|early years"
+             r"|wrap[- ]?around|breakfast club|after[- ]?school|holiday (?:club|camp|scheme)s?|play(?:worker|leader)?s?"
+             r"|mid[- ]?day|lunch[- ]?time|day ?care|skin|hair|nails?|beauty|foot|eye|optical|grounds?|gardeners?"
+             r"|gardening|foster\w*|young|youth|sen|send|school(?! leavers?)|schools|pupils?|classroom|pastoral|primary"
+             r"|carers?'? (?:support|centre|center|liaison|champions?|services?|hub|network|engagement|assessments?)")
+_HCSW_NOT = rf"{_JOB_LEAD}|educators?|practice development"
+# Early years: a plant nursery, and lead, teacher and trainer posts ("EYFS
+# Lead Practitioner" is a senior teacher).
+_EY_NOT = rf"{_JOB_LEAD}|plant|garden\w*|horticultur\w*|trees?|specialist"
+# Lunchtime school jobs: a title that also names another job ("Teaching
+# Assistant/MSA", "Kitchen Assistant / Midday Supervisor") or another place
+# ("Lunchtime Bar Supervisor", "Lunchtime Assistant - Care Home").
+_MID = r"mid[- ]?day|lunch[- ]?time"
+_MID_NOT = (r"teach\w*|tas?|lsas?|hltas?|learning|pastoral|kitchen|catering|cooks?|chefs?|cleaner|cleaning|caretaker"
+            r"|site|bar|restaurant|cafe|canteen|club|wrap[- ]?around|breakfast|after[- ]?school|admin\w*|receptionist"
+            r"|office|clerk|retail|shop|store|customer|motorway|hotel|pub|waiting|waiter|waitress|nurse|hospital|ward"
+            r"|care home|analyst|legal|contracts?|commercial|engineer|developer|trainer|recruit\w*|consultant|manager"
+            r"|medical|secretar\w*|staffing|clinic\w*|patients?|surgery|dental|pharmacy|gp|nhs")
+# "CDP" is also a "Customer Data Platform", "Carbon Disclosure Project" and
+# other jobs.
+_CDP_NOT = (r"data|analyst|analytics|engineer|developer|specialist|consultant|architect|marketing|crm|platform"
+            r"|customer|carbon|climate|sustainability|esg|disclosure|environmental|reporting|salesforce|adobe"
+            r"|software|product|implementation|programme|project|community|development|clinical|practitioner"
+            r"|trainer|recruit\w*|manager")
+_CLEAN_NOT = (rf"{_JOB_LEAD}|window|gutter|carpet|upholstery|car (?:cleaners?|wash\w*)|vehicles?|valet\w*|dry|oven"
+              r"|drain|pressure|jet|chimney|pool|street|road|sewer|abuse|violence|energy|gas|heating|electric\w*"
+              r"|plumb\w*|engineers?|installers?|appliances?|sales|franchise|self[- ]employed")
 TRADE_NAMES = [(re.compile(want), re.compile(names)) for want, names in [
     (r"(?:fork[- ]?lift|flt)(?: truck)? (?:driver|operator)s?",
      rf"(?<!\w)(?:fork[- ]?lift|flt)(?: truck)? (?:driver|operator)s?(?!\w){_NOT_TRAINER}"),
@@ -1496,6 +1531,56 @@ TRADE_NAMES = [(re.compile(want), re.compile(names)) for want, names in [
     # Religious Studies" is not a close match, as for "Head of Mathematics".
     (rf"(?:{_RE_WANT}) teachers?|teachers? of (?:{_RE_WANT})",
      rf"^(?=.*(?<!\w)teachers?(?!\w)).*(?<!\w)(?:{_RE_NAME})(?!\w)"),
+    # Job families with more than one name: a name finds the others in a
+    # title, with the guards above. Care: "care assistant" and "care worker"
+    # find "Carer", "Care Assistant", "Care Worker" and "Care and Support
+    # Worker". One way only for "carer": in a test, "Care Assistant" ads for
+    # "carer, support worker" pushed a good "Carer" ad out of a full email.
+    # Not "support worker" alone: that is also a school, family, peer or IT
+    # support job.
+    (r"(?:care assistant|care worker)s?",
+     rf"^(?!.*(?<!\w)(?:{_CARE_NOT})(?!\w)).*?(?<!\w)(?:carers?|care (?:assistant|worker)s?"
+     r"|care (?:and |& )?support workers?)(?!\w)"),
+    # "Healthcare Support Worker" is the NHS name of a healthcare assistant.
+    (r"(?:hca|health ?care assistant)s?",
+     rf"^(?!.*(?<!\w)(?:{_HCSW_NOT})(?!\w)).*?(?<!\w)(?:health ?care support workers?|hcsws?)(?!\w)"),
+    (r"(?:health ?care support worker|hcsw)s?",
+     rf"^(?!.*(?<!\w)(?:{_HCSW_NOT})(?!\w)).*?(?<!\w)(?:hcas?(?!\w)(?! healthcare)|health ?care assistants?(?!\w))"),
+    # Early years: "Nursery Nurse", "Nursery Practitioner", "Early Years
+    # Practitioner", "Early Years Educator", "EYFS Practitioner" and "EYP". An
+    # "EYE" (Early Years Educator) only as the wanted job: "Eye" in a title
+    # is an eye clinic. "Nursery Assistant" and "Early Years Assistant" are
+    # the same job, but not a practitioner job.
+    (r"(?:nursery (?:nurse|practitioner)|early years (?:practitioner|educator)|eyfs practitioner|eyp|eye)s?",
+     rf"^(?!.*(?<!\w)(?:{_EY_NOT})(?!\w)).*?(?<!\w)(?:nursery (?:nurse|practitioner)s?|early years (?:practitioner"
+     r"|educator)s?|eyfs\)? practitioners?|eyps?)(?!\w)"),
+    (r"(?:nursery|early years) assistants?",
+     rf"^(?!.*(?<!\w)(?:{_EY_NOT})(?!\w)).*?(?<!\w)(?:nursery|early years|eyfs\)?) assistants?(?!\w)"),
+    # Lunchtime school jobs: "Midday Supervisor", "Midday Supervisory
+    # Assistant" (MSA, MDSA), "Midday Assistant", "Lunchtime Supervisor".
+    # "MSA" only in a title, with no medical word: as a wanted job it can
+    # also be a medical secretary or support assistant.
+    (rf"(?:(?:{_MID}) (?:supervisor|supervisory assistant|supervisor assistant|assistant)|mdsa)s?",
+     rf"^(?!.*(?<!\w)(?:{_MID_NOT})(?!\w)).*?(?<!\w)(?:(?:{_MID}) (?:(?:welfare|support|care|play|activity) )?"
+     r"(?:supervisor|supervisory assistant|supervisor assistant|assistant)s?|mdsas?|msas?)(?!\w)"),
+    # "KP" is a "Kitchen Porter" (not "KP Snacks", a company, or a nursery
+    # "Key Person (KP)").
+    (r"(?:kitchen porter|kp)s?",
+     r"^(?!.*(?<!\w)(?:kp (?:snacks|nuts)|key persons?|nursery|trainer|recruit\w*|consultant|manager)(?!\w)).*?"
+     r"(?<!\w)(?:kitchen porters?|kps?)(?!\w)"),
+    # "CDP" is a "Chef de Partie".
+    (r"(?:chef de partie|cdp)s?",
+     rf"^(?!.*(?<!\w)(?:{_CDP_NOT})(?!\w)).*?(?<!\w)(?:chefs? de partie|cdps?)(?!\w)"),
+    # Cleaning: "Cleaner", "Cleaning Operative", "Cleaning Assistant",
+    # "Domestic Assistant", "Domestic Operative" and a "Domestic" alone
+    # ("Relief Domestic", "Facilities Assistant (Domestic)"). Not a "Domestic
+    # Electrician", "Plumber - Domestic" or "Domestic Abuse Worker", and not a
+    # window, carpet, car, dry or oven cleaner.
+    (r"(?:cleaner|cleaning operative|cleaning assistant|domestic assistant|domestic operative|domestic)s?",
+     rf"^(?!.*(?<!\w)(?:{_CLEAN_NOT})(?!\w)).*?(?:(?<!\w)(?:cleaners?|cleaning (?:operative|assistant)s?"
+     r"|domestic (?:assistant|operative)s?)(?!\w)"
+     r"|^(?:(?:relief|bank|ward|hospital|school|senior|casual|part[- ]time|full[- ]time) )?domestics?"
+     r"(?=\s*(?:$|[-\u2013(),/|:]))|(?<!\w)facilities assistants?[\s\-\u2013(]*(?:relief |bank )?domestic(?!\w))"),
 ]]
 
 
