@@ -741,6 +741,16 @@ at the `quality:` lines now and then to see these.
   Adzuna key, NHS Jobs takes their place. If both stop because of an error
   (no answer, a refused key, their limit), the last line says `the main job
   boards failed` and the run is red.
+- **If a board is slow.** An answer that takes 15 seconds or more is slow.
+  After 3 slow answers in a row, the run does not ask that board again, and
+  the log says `answered slowly 3 times in a row`. A main board that is the
+  last one left stays on, so a slow board alone does not make the run red.
+  The Teaching Vacancies list stops after 4 minutes (on a normal day it takes
+  1 to 2), and the run uses the newest school ads that it read. The log then
+  says `Teaching Vacancies: ... pages took 4 minutes`. Nothing to do if it
+  happens once. If you see these lines on most days, the limits may be too
+  low for that board: they are `SLOW_CALL` and `SCHOOL_LIST_SECONDS` in
+  `subscribers.py`.
 - **Credits.** Adzuna's terms ask for a credit on each Adzuna job ad. Each
   Adzuna job ad in a job email shows "Jobs by Adzuna", with a link to
   Adzuna. Do not remove it. NHS Jobs, Teaching Vacancies and Find an

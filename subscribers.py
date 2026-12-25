@@ -471,7 +471,17 @@ def is_due(sub, prefs):
 # ----------------------------------------------------------------------------
 
 BOARD_NAMES = {"adzuna": "Adzuna", "reed": "Reed", "nhs": "NHS Jobs", "schools": "Teaching Vacancies",
-               "apprenticeships": "Find an apprenticeship"}
+               "apprenticeships": "Find an apprenticeship", "postcodes": "postcodes.io"}
+# A board that answers just under TIMEOUT (25 seconds) every time is not
+# stopped by the other rules, and the run reaches 22 minutes with fewer
+# emails. So an answer that takes SLOW_CALL seconds or more is slow, and
+# SLOW_CALLS slow answers in a row stop the board for the rest of the run,
+# as a 429 does.
+SLOW_CALL = 15
+SLOW_CALLS = 3
+# The Teaching Vacancies list is about 40 pages and 1 to 2 minutes (see
+# SUBSCRIBERS.md). After this many seconds, use the pages read so far.
+SCHOOL_LIST_SECONDS = 240
 
 
 class Searcher:
@@ -490,6 +500,7 @@ class Searcher:
         self.apprentices = {}        # (area, miles) -> Find an apprenticeship ads
         self.down = {}               # board -> why it stopped in this run: "401", "no answer", ...
         self.errors = Counter()      # "reed 503" -> how many answers like that, for the log
+        self.slow = Counter()        # board -> slow answers in a row (see SLOW_CALL)
 
     def out_of_budget(self):
         """True when the main boards (Reed and Adzuna, if they have a key) have
@@ -508,9 +519,24 @@ class Searcher:
 
     def stop(self, src, why):
         """Do not ask this board again in this run. Keep the reason for the end of the run."""
-        self.calls[src] = max(self.calls[src], self.limit)
+        self.calls[src] = max(self.calls[src], self.limit * (5 if src == "postcodes" else 1))
         self.down.setdefault(src, str(why))
         self.errors[f"{src} {why}"] += 1
+
+    def _timed(self, src, get, *args, **kw):
+        """One call to a board, timed. After SLOW_CALLS slow answers in a row,
+        the board is not asked again in this run. A main board stays on if it
+        is the last one with calls left: a slow run is better than no run.
+        No answer, 401, 403 and 429 have their own rule in the caller."""
+        start = time.monotonic()
+        r = get(*args, **kw)
+        slow = r is not None and r.status_code not in (401, 403, 429) and time.monotonic() - start >= SLOW_CALL
+        self.slow[src] = self.slow[src] + 1 if slow else 0
+        others = [b for b in self.main_boards() if b != src and self.calls[b] < self.limit]
+        if self.slow[src] >= SLOW_CALLS and (src not in self.main_boards() or others):
+            self.stop(src, "slow")
+            print(f"  ! {BOARD_NAMES[src]} answered slowly {SLOW_CALLS} times in a row - not asked again in this run")
+        return r
 
     def need(self, prefs):
         """How many calls this person's searches (see jobs_for) need from each
@@ -560,7 +586,7 @@ class Searcher:
             # Adzuna takes kilometres, Reed takes miles.
             params.update({"where": where, "distance": round(radius * 1.609)})
         self.calls["adzuna"] += 1
-        r = base.get("https://api.adzuna.com/v1/api/jobs/gb/search/1", params=params)
+        r = self._timed("adzuna", base.get, "https://api.adzuna.com/v1/api/jobs/gb/search/1", params=params)
         time.sleep(1)
         if r is None or r.status_code in (401, 403, 429):
             # No answer after 3 tries, a refused key, or the limit: asking again
@@ -605,8 +631,8 @@ class Searcher:
             params.update({"locationName": where, "distanceFromLocation": radius})
         self.calls["reed"] += 1
         try:
-            r = requests.get("https://www.reed.co.uk/api/1.0/search", auth=(self.reed, ""),
-                             headers=UA, timeout=TIMEOUT, params=params)
+            r = self._timed("reed", requests.get, "https://www.reed.co.uk/api/1.0/search", auth=(self.reed, ""),
+                            headers=UA, timeout=TIMEOUT, params=params)
         except requests.RequestException:
             self.stop("reed", "no answer")       # not asked again in this run
             print("  ! Reed did not answer - not used for the rest of this run")
@@ -653,9 +679,10 @@ class Searcher:
         self.calls["postcodes"] += 1
         try:
             if payload is None:
-                r = requests.get(POSTCODES_URL + path, headers=UA, timeout=TIMEOUT)
+                r = self._timed("postcodes", requests.get, POSTCODES_URL + path, headers=UA, timeout=TIMEOUT)
             else:
-                r = requests.post(POSTCODES_URL + path, json=payload, headers=UA, timeout=TIMEOUT)
+                r = self._timed("postcodes", requests.post, POSTCODES_URL + path, json=payload, headers=UA,
+                                timeout=TIMEOUT)
         except requests.RequestException:
             r = None
         if r is None or r.status_code >= 500 or r.status_code == 429:
@@ -780,7 +807,7 @@ class Searcher:
     def _nhs_page(self, params):
         """One page of NHS Jobs ads (XML elements), or None if it failed."""
         self.calls["nhs"] += 1
-        r = base.get(NHS_URL, params=params)
+        r = self._timed("nhs", base.get, NHS_URL, params=params)
         time.sleep(1)
         if r is None or r.status_code in (401, 403, 429):
             self.stop("nhs", "no answer" if r is None else r.status_code)
@@ -802,10 +829,14 @@ class Searcher:
         minute", the list stopped at the first ad from 11 Dec (page 39 of 44)."""
         if self.schools is not None:
             return self.schools or None
-        out, ok, page = [], False, 1
+        out, ok, page, start = [], False, 1, time.monotonic()
         while self.calls["schools"] < self.limit:
+            if page > 1 and time.monotonic() - start > SCHOOL_LIST_SECONDS:
+                print(f"  ! Teaching Vacancies: {page - 1} pages took {SCHOOL_LIST_SECONDS // 60} minutes"
+                      f" - using {len(out)} school ads")
+                break
             self.calls["schools"] += 1
-            r = base.get(SCHOOLS_URL, params={"page": page})
+            r = self._timed("schools", base.get, SCHOOLS_URL, params={"page": page})
             try:
                 data = r.json() if r is not None and r.status_code == 200 else None
             except ValueError:
@@ -898,7 +929,8 @@ class Searcher:
                 break
             self.calls["apprenticeships"] += 1
             try:
-                r = requests.get(APPRENTICE_URL, headers=head, params={**params, "PageNumber": page}, timeout=TIMEOUT)
+                r = self._timed("apprenticeships", requests.get, APPRENTICE_URL, headers=head,
+                                params={**params, "PageNumber": page}, timeout=TIMEOUT)
             except requests.RequestException:
                 r = None
             if r is None or r.status_code in (401, 403, 429):
