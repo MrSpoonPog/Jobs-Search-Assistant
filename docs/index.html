@@ -44,7 +44,7 @@
           <div class="row">
             <div class="field">
               <label for="location">Where <span class="hint">(one town, city or postcode; empty means all of the UK)</span></label>
-              <input id="location" name="location" type="text" maxlength="60" autocomplete="address-level2" placeholder="Manchester">
+              <input id="location" name="location" type="text" maxlength="60" autocomplete="address-level2" spellcheck="false" placeholder="For example, Manchester">
             </div>
             <div class="field">
               <label for="radius">Travel up to</label>
@@ -63,7 +63,7 @@
             <div class="inner">
               <div class="field">
                 <label for="first_name">First name</label>
-                <input id="first_name" name="first_name" type="text" maxlength="40" autocomplete="given-name" placeholder="Sam">
+                <input id="first_name" name="first_name" type="text" maxlength="40" autocomplete="given-name" spellcheck="false" placeholder="Sam">
               </div>
               <!-- radio dots, not a select: a select cannot wrap its text, so
                    "Internship or placement" was cut off with bigger text -->
@@ -99,7 +99,7 @@
                 <input id="exclude" name="exclude" type="text" maxlength="160" placeholder="sales, agency">
               </div>
               <div class="field">
-                <label for="min_salary">Lowest salary, per year</label>
+                <label for="min_salary">Lowest salary, per year <span class="hint">(I also send job ads that do not show a salary)</span></label>
                 <input id="min_salary" name="min_salary" type="text" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="25000">
               </div>
               <fieldset class="field options-group">
