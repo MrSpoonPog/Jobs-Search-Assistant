@@ -548,16 +548,21 @@ Closing dates:
 - Reed, NHS Jobs, Teaching Vacancies and Find an apprenticeship give a
   closing date. Adzuna does not.
 - When the ad closes in 7 days or less, the email shows "closes in 3
-  days", "closes tomorrow" or "closes today", in bold. Later dates do not
-  show, so the email stays short.
+  days, Thu 7 Jan", "closes tomorrow, Tue 5 Jan" or "closes today, Mon 4
+  Jan", in bold. The date is there because people can read the email
+  days later. Later dates do not show, so the email stays short.
 - For today and tomorrow, the email also shows the time when the ad closes
-  before the end of the day: "closes today at 9am". Many Teaching
-  Vacancies ads close at 9am or midday.
-- Times are UK times. A closing time of midnight is the start of that day,
+  before the end of the day: "closes today, Mon 4 Jan, at 9am". Many
+  Teaching Vacancies ads close at 9am or midday.
+- Times are UK times. A time with no time zone from a job board is read
+  as a UK time. A closing time of midnight is the start of that day,
   so the last day to apply is the day before. If the job board meant the
   end of the day, the email shows the date 1 day too early, never 1 day
   too late.
-- An ad whose closing date or time has passed is left out.
+- An ad whose closing date or time has passed is left out. So is an ad
+  that closes less than 3 hours after the run (`CLOSE_LEAD` in
+  subscribers.py): an ad that closes at 9am is no use in an email that
+  arrives at 7am and is read later. An ad that closes at midday stays.
 
 Words to leave out (optional, "Leave out job ads with these words" on the
 form):

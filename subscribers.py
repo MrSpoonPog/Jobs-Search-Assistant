@@ -1189,6 +1189,10 @@ def closing(value):
     # parse_date reads a bad time ("2019-08-24T:14:15") as the date alone.
     if not re.match(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}", text):
         return when.date(), None, None
+    # A time with no zone ("2027-06-30T09:00:00") is a UK time. parse_date
+    # reads it as UTC, which is 1 hour late in summer.
+    if not re.search(r"(?:Z|[+-]\d{2}(?::?\d{2})?)$", text):
+        when = when.replace(tzinfo=UK)
     try:
         local = when.astimezone(UK)
     except (OverflowError, ValueError):
@@ -1207,10 +1211,19 @@ def clock_text(t):
     return f"{t.hour % 12 or 12}{f':{t.minute:02d}' if t.minute else ''}{'am' if t.hour < 12 else 'pm'}"
 
 
+# The email goes out soon after the run (06:47 UTC), and people read it some
+# time later. So an ad that closes less than CLOSE_LEAD after the run is left
+# out: "closes today at 9am" is no use in an email that is read at 10am. An
+# ad that closes at midday stays, with "closes today" in bold: some
+# applications are short, and the person can decide.
+CLOSE_LEAD = timedelta(hours=3)
+
+
 def closed(ends):
-    """True when the closing date or time from closing() has gone."""
+    """True when the closing date from closing() has gone, or when its closing
+    time is less than CLOSE_LEAD away."""
     day, _, moment = ends
-    return day is not None and (day < TODAY or (moment is not None and moment <= NOW))
+    return day is not None and (day < TODAY or (moment is not None and moment <= NOW + CLOSE_LEAD))
 
 
 def set_closing(job, ends):
@@ -2264,7 +2277,8 @@ def age_text(days):
 
 
 def closes_text(job):
-    """ "closes today at 9am", "closes tomorrow" or "closes in 3 days" when the
+    """ "closes today, Mon 4 Jan, at 9am", "closes tomorrow, Tue 5 Jan" or
+    "closes in 3 days, Thu 7 Jan" when the
     ad closes in 7 days or less, else "". The time shows only for today and
     tomorrow, and only when the ad closes before the end of the day. Adzuna
     gives no closing date."""
@@ -2274,8 +2288,11 @@ def closes_text(job):
         return ""
     if not 0 <= left <= 7:
         return ""
-    at = f" at {job['closes_time']}" if left <= 1 and job.get("closes_time") else ""
-    return ("closes today" if left == 0 else "closes tomorrow" if left == 1 else f"closes in {left} days") + at
+    # The date too: the person can read the email days later.
+    day = TODAY + timedelta(days=left)
+    when = "today" if left == 0 else "tomorrow" if left == 1 else f"in {left} days"
+    at = f", at {job['closes_time']}" if left <= 1 and job.get("closes_time") else ""
+    return f"closes {when}, {day:%a} {day.day} {day:%b}{at}"
 
 
 def tip_html(tip, st):
@@ -2328,7 +2345,11 @@ def render(jobs, prefs, manage_url, st, email="", tip=None):
             # A closing date in 7 days or less is in bold, in the brightest text
             # colour: weight, not colour, shows that it matters.
             # "&nbsp;·" keeps the dot at the end of a line, not at the start of the next.
-            meta += ("&nbsp;· " if meta else "") + f'<strong style="font-weight:600;color:{C["strong"]};white-space:nowrap">{ends}</strong>'
+            # Each part stays on one line, but the text can break at its
+            # commas: "closes tomorrow, Fri 25 Dec, at 12:05pm" is too wide
+            # for a 320px phone on one line.
+            ends = ", ".join(nowrap(escape(x)) for x in ends.split(", "))
+            meta += ("&nbsp;· " if meta else "") + f'<strong style="font-weight:600;color:{C["strong"]}">{ends}</strong>'
         new = (f'<span style="font:600 13px {F};color:{C["accent"]}">New</span>&nbsp; '
                if days is not None and days <= 2 else "")
         # The pay and the job type each stay on one line.
