@@ -447,6 +447,8 @@ class Searcher:
         self.points = {}             # postcode -> (latitude, longitude), or None
         self.schools = None          # the Teaching Vacancies list, read once
         self.apprentices = {}        # (area, miles) -> Find an apprenticeship ads
+        self.down = {}               # board -> why it stopped in this run: "401", "no answer", ...
+        self.errors = Counter()      # "reed 503" -> how many answers like that, for the log
 
     def out_of_budget(self):
         """True when the main boards (Reed and Adzuna, if they have a key) have
@@ -458,8 +460,16 @@ class Searcher:
 
     def room(self):
         """How many more searches the main boards can make in this run."""
-        main = [src for src, ok in (("adzuna", all(self.adzuna)), ("reed", bool(self.reed))) if ok] or ["nhs"]
-        return max(self.limit - self.calls[src] for src in main)
+        return max(self.limit - self.calls[src] for src in self.main_boards())
+
+    def main_boards(self):
+        return [src for src, ok in (("adzuna", all(self.adzuna)), ("reed", bool(self.reed))) if ok] or ["nhs"]
+
+    def stop(self, src, why):
+        """Do not ask this board again in this run. Keep the reason for the end of the run."""
+        self.calls[src] = max(self.calls[src], self.limit)
+        self.down.setdefault(src, str(why))
+        self.errors[f"{src} {why}"] += 1
 
     def need(self, prefs):
         """How many calls this person's searches (see jobs_for) need from each
@@ -492,7 +502,7 @@ class Searcher:
         try:
             return fn(*args)
         except Exception as e:                                   # noqa: BLE001
-            self.calls[src] = max(self.calls[src], self.limit)
+            self.stop(src, "unreadable")
             print(f"  ! {BOARD_NAMES[src]} sent an answer that I cannot read ({type(e).__name__})"
                   " - not used for the rest of this run")
             return None
@@ -514,8 +524,10 @@ class Searcher:
         if r is None or r.status_code in (401, 403, 429):
             # No answer after 3 tries, a refused key, or the limit: asking again
             # for every person only uses up the run's 30 minutes.
-            self.calls["adzuna"] = self.limit
+            self.stop("adzuna", "no answer" if r is None else r.status_code)
             print(f"  ! Adzuna {'did not answer' if r is None else r.status_code} - not used for the rest of this run")
+        elif r.status_code != 200:
+            self.errors[f"adzuna {r.status_code}"] += 1     # a 500 or 503: asked again, counted for the log
         if not r or r.status_code != 200:
             return None
         out = []
@@ -555,13 +567,15 @@ class Searcher:
             r = requests.get("https://www.reed.co.uk/api/1.0/search", auth=(self.reed, ""),
                              headers=UA, timeout=TIMEOUT, params=params)
         except requests.RequestException:
-            self.calls["reed"] = self.limit      # not asked again in this run
+            self.stop("reed", "no answer")       # not asked again in this run
             print("  ! Reed did not answer - not used for the rest of this run")
             return None
         time.sleep(1)
         if r.status_code in (401, 403, 429):
-            self.calls["reed"] = self.limit
+            self.stop("reed", r.status_code)
             print(f"  ! Reed {r.status_code} - not used for the rest of this run")
+        elif r.status_code != 200:
+            self.errors[f"reed {r.status_code}"] += 1       # a 500 or 503: asked again, counted for the log
         if r.status_code != 200:
             return None
         out = []
@@ -685,7 +699,7 @@ class Searcher:
         r = base.get(NHS_URL, params=params)
         time.sleep(1)
         if r is None or r.status_code in (401, 403, 429):
-            self.calls["nhs"] = self.limit
+            self.stop("nhs", "no answer" if r is None else r.status_code)
             print(f"  ! NHS Jobs {'did not answer' if r is None else r.status_code} - not used for the rest of this run")
         if not r or r.status_code != 200 or b"<!ENTITY" in r.content:
             return None
@@ -2748,6 +2762,8 @@ def quality(subs, searcher, st, dry_run):
                 and (parse_date(x.get("confirmed_at")) or NOW) <= cut
                 and (parse_date(x.get("last_sent_at")) or cut) <= cut)
     print(f"  quality: people with no job email for 14+ days: {quiet}")
+    print("  quality: board errors: " + (", ".join(f"{k} x{n}" for k, n in sorted(searcher.errors.items()))
+                                         or "none"))
 
 
 def run_one(sub, db, searcher, st, args, who):
@@ -2830,6 +2846,7 @@ def run_one(sub, db, searcher, st, args, who):
         shown = jobs + [x for j in jobs for x in j.get("more", ())]
         db.record_sent(sub["id"], sorted({k for j in shown for k in (j["key"], j["dup"], j["place"])}))
     except Exception as e:                                       # noqa: BLE001
+        COUNTS["history not saved"] += 1
         print(f"  ! sent to {who}, but could not save the history: {safe(e)}")
     EMAILED[sub["id"]] = [j["score"] for j in jobs]
     return "sent"
@@ -2887,7 +2904,11 @@ def main():
         # an address or what the person wants.
         who = f"#{i}"
         if searcher.out_of_budget():
-            print("  ! API budget used up - the people not checked go first on the next run")
+            if all(b in searcher.down for b in searcher.main_boards()):
+                print("  ! " + " and ".join(BOARD_NAMES[b] for b in searcher.main_boards())
+                      + " failed (see above) - the people not checked go first on the next run")
+            else:
+                print("  ! API budget used up - the people not checked go first on the next run")
             break
         if sent >= cap:
             # Resend's free plan has 100 emails a day for job emails and
@@ -2924,9 +2945,23 @@ def main():
         print(f"  quality: no summary this time ({type(e).__name__})")   # counts never stop the run
     print(f"  sent {sent}, nothing new for {skipped}, failed {failed}, API calls "
           + " ".join(f"{src}={n}" for src, n in searcher.calls.items()))
-    # A failed run (red in GitHub Actions) makes GitHub email the owner. A
-    # day with failures and no email sent is not a normal day.
-    return 1 if failed and not sent else 0
+    # A failed run (red in GitHub Actions) makes GitHub email the owner. Red
+    # means "you must look": nobody got an email because of failures, the
+    # main boards failed, a board refused its key, or no history was saved.
+    # Some people failing, a limit, or 22 minutes stays green: the next run
+    # puts those people first, and the lines above say so.
+    why = []
+    if failed and not sent:
+        why.append(f"no email sent, {failed} failed")
+    if all(b in searcher.down for b in searcher.main_boards()):
+        why.append("the main job boards failed")
+    why += [f"{BOARD_NAMES[b]} refused the key ({w})" for b, w in sorted(searcher.down.items())
+            if b in ("adzuna", "reed") and w in ("401", "403")]      # NHS Jobs has no key
+    if sent and COUNTS["history not saved"] >= sent:
+        why.append("no history saved, so the same ads go again")
+    if why:
+        print("  RUN FAILED: " + "; ".join(why) + ' - see "When a run fails" in SUBSCRIBERS.md')
+    return 1 if why else 0
 
 
 if __name__ == "__main__":

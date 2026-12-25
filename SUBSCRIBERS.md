@@ -595,7 +595,7 @@ form):
 
 ### The quality: lines in the log
 
-Just before the last line, each run prints 6 lines that start with
+Just before the last line, each run prints 7 lines that start with
 `quality:`. They are counts for everyone together, never for one person.
 Compare them from day to day: a big change shows where to look.
 
@@ -617,9 +617,13 @@ Compare them from day to day: a big change shows where to look.
 - `emails sent`: the job emails, the ads in them, and their lowest, middle
   and highest score. A dry run says `to send (dry run)`.
 - `people`: everyone active. `checked`: searched, and their ads picked.
-  `check failed`: no job board answered, or an error (the reason is on a
-  line above). `not due`: not their day, or no job words. `not reached`:
+  A person whose email did not send is still `checked`: see `failed` on
+  the last line. `check failed`: no job board answered, or an error (the
+  reason is on a line above). `not due`: not their day, or no job words. `not reached`:
   the run stopped first.
+- `board errors`: answers from a job board that were not job ads, such as
+  `reed 503 x4` (Reed was down 4 times) or `adzuna 401 x1` (Adzuna refused
+  the key). `none` on a normal day.
 - `people with no job email for 14+ days`: people who confirmed 14 or
   more days ago and got no job email in the last 14 days, this run
   included. If it grows, their searches may be too narrow, or a rule
@@ -640,6 +644,38 @@ If the counts go wrong, one line says `quality: no summary this time`. The
 emails and the rest of the run are not affected.
 
 ---
+
+## When a run fails
+
+GitHub can email you when a run fails (a red cross in **Actions**). A
+green run sends no email. Check this once: on GitHub, your picture,
+**Settings**, **Notifications**. Under "System", then "Actions", select
+"Email" and "Only notify for failed workflows", then **Save**.
+
+For a scheduled run, GitHub emails the person who last changed the
+`cron:` line, or who last turned the workflow on. To make sure that it
+is you, turn it off and on once: in **Actions**, click **subscriber
+emails**, then the `...` button, **Disable workflow**, and then **Enable
+workflow**.
+
+The last line of a red run says why. Open the run, then **Send subscriber
+digests**.
+
+| The log says | What happened | What to do |
+|---|---|---|
+| `Resend 401`, `Resend 403` or `Resend 422` | Resend refused the email. The text after the number says why | A key problem: make a new key in Resend and put it in the `RESEND_API_KEY` secret. A domain problem: check the domain in Resend and `email_from` in `config.json` |
+| `the email service limit is reached` and `sent 0` | Resend's 100 a day was used first (confirmation emails count) | Nothing. The next run sends. If it happens often, lower `confirm_emails_per_day` |
+| `Supabase GET subscribers -> 401` at the end | Wrong `SUPABASE_SERVICE_KEY` | Copy the **secret** key again into the secret |
+| `ConnectionError`, or `Supabase ... -> 5xx` | Supabase did not answer | Open the project in Supabase and check that it runs. If it happens once, the next run tries again |
+| `Adzuna and Reed failed` | Both main boards failed, so the run stopped early | Read the `!` lines above. A `401` or `403` is a key problem. A `429` is the board's own limit: lower `max_calls_per_source` in `config.json`. "did not answer": nothing if it happens once |
+| `Reed refused the key` or `Adzuna refused the key` | That key is wrong or ended | Check the key on the board's developer page |
+| `no history saved` | Emails went, but Supabase did not save them, so the same ads go again | See the `42501` fix in step 7 |
+| `no email sent` and `no job board answered` | Every board was down | Nothing if it happens once. If it repeats, check the keys |
+
+These stay green, and the log says so: one person fails, the Resend limit
+stops the run after some emails, the run reaches 22 minutes, one board is
+down (`board errors`). The people not done go first on the next run. Look
+at the `quality:` lines now and then to see these.
 
 ## Limits and things to watch
 
@@ -671,7 +707,9 @@ emails and the rest of the run are not affected.
 - **If Reed and Adzuna stop.** When both have used `max_calls_per_source`,
   the run stops, as before, so the people not checked go first on the next
   run. It does not go on with only NHS and school jobs. With no Reed or
-  Adzuna key, NHS Jobs takes their place.
+  Adzuna key, NHS Jobs takes their place. If both stop because of an error
+  (no answer, a refused key, their limit), the log says `Adzuna and Reed
+  failed` and the run is red.
 - **Credits.** Adzuna's terms ask for a credit on each Adzuna job ad. Each
   Adzuna job ad in a job email shows "Jobs by Adzuna", with a link to
   Adzuna. Do not remove it. NHS Jobs, Teaching Vacancies and Find an
@@ -695,6 +733,8 @@ emails and the rest of the run are not affected.
   that person is not marked as checked, so the next run tries them again.
   If one board does not answer, or refuses (for example at its limit), the
   run does not ask it again and uses the other boards for everyone else.
+  A board that answers with an error (such as 503) is asked again for the
+  next search. The `board errors` line counts both.
 - **GitHub stops idle schedules.** In a public repo, GitHub turns off
   scheduled workflows after 60 days with no activity in the repo. This
   workflow does not commit, and internbot commits only when it finds a new
