@@ -145,6 +145,12 @@ SHORT_PLACE = {"newcastle": "newcastle upon tyne", "hull": "kingston upon hull",
                "weston": "weston super mare", "henley": "henley on thames", "berwick": "berwick upon tweed",
                "ashton": "ashton under lyne", "hemel": "hemel hempstead", "leamington": "leamington spa",
                "kingston": "kingston upon thames"}
+# A nation or a county that postcodes.io takes for a small place of the same
+# name: "Scotland" is a hamlet in Leeds, "Wales" a village near Rotherham and
+# "Kent" a hamlet in Hampshire, so NHS Jobs and the school lists gave ads near
+# those places. Now these get no map point, as "Cornwall" and "Essex" do:
+# Adzuna and Reed search the name as typed.
+NOT_ONE_PLACE = {"england", "scotland", "wales", "northern ireland", "kent"}
 
 
 def place_name(text):
@@ -360,8 +366,19 @@ def clean_prefs(p):
         return v if v in allowed else default
 
     place, remote_typed, remote_only = clean_place(text("location", 60))
-    wants = [want_core(w, place) for w in re.split(r"[,;/\n]| or ", text("wants", 200))]
-    wants = [w for w in wants if len(w) > 1][:3]
+    # The same split as the sign-up page. " or " in any case: "nurse OR
+    # midwife" was 1 job with the word "or", and got no ads. No split at a
+    # "/" next to a number, and "24/7" is a shift pattern, not a job word:
+    # "24/7 support worker" was "24" (a job that found every ad with "24" in
+    # it) and "7 support worker".
+    typed = []
+    for part in re.split(r"[,;\n]| or ", text("wants", 200), flags=re.I):
+        part = re.sub(r"(?<!\w)24\s*/\s*7(?!\w)", " ", part)
+        typed += [part] if re.search(r"\d\s*/|/\s*\d", part) else part.split("/")
+    wants = [want_core(w, place) for w in typed]
+    # A job with no letter and no number (only emoji or marks) matches no ad:
+    # do not search for it. "L&D" stays.
+    wants = [w for w in wants if len(w) > 1 and re.search(r"[a-z0-9]", norm(w))][:3]
     skills = [s.strip() for s in re.split(r"[,;\n]", text("skills", 200)) if len(s.strip()) > 1][:10]
     # Words to leave out: up to 5, each 2 to 30 characters with a letter or a
     # number ("-" alone would find every "Driver - Leeds"). A word that is
@@ -650,7 +667,7 @@ class Searcher:
                     "code": r.get("postcode") or r.get("outcode") or code}
         name = place_name(first)
         name = SHORT_PLACE.get(name, name)
-        if not name:
+        if not name or name in NOT_ONE_PLACE:
             return None
         # A Welsh place has its Welsh name first ("Abertawe") and its English
         # name second ("Swansea"), so both count.

@@ -376,6 +376,15 @@ is Kingston upon Hull and "Stoke" is Stoke-on-Trent. The list is
 `SHORT_PLACE` in `subscribers.py`. A person who means another place types
 its full name, such as "Newcastle-under-Lyme". (NHS Jobs reads a place
 that it does not know as a place in England: "Belfast" gave jobs in Plymouth.)
+"England", "Scotland", "Wales", "Northern Ireland" and "Kent" also get only
+Reed and Adzuna: postcodes.io takes them for small places of the same name
+("Scotland" is a hamlet in Leeds). The list is `NOT_ONE_PLACE`.
+
+The jobs field takes up to 3 jobs, split at a comma, a semicolon, a new
+line, " or " (in any case) and "/" ("admin/receptionist" is 2 jobs). A "/"
+next to a number does not split, and "24/7" is left out: "24/7 support
+worker" is "support worker". A job with no letter and no number (only emoji
+or marks) is not searched, and the sign-up page asks for a job.
 
 If they type "Remote" or "work from home" in Where, only remote job ads are
 searched, on Reed and Adzuna only; "UK" or "anywhere" means all of the UK.

@@ -85,7 +85,16 @@
     }
     if (!f.wants.value.trim()) return showError(MESSAGES.invalid_prefs, f.wants);
     // The same split as subscribers.py: only the first 3 jobs are searched.
-    if (f.wants.value.split(/[,;\/\n]| or /).filter((w) => w.trim().length > 1).length > 3) {
+    // " or " in any case. No split at a "/" next to a number:
+    // "24/7 support worker" is 1 job.
+    const jobs = f.wants.value.split(/[,;\n]| or /i)
+      .flatMap((part) => (/\d\s*\/|\/\s*\d/.test(part) ? [part] : part.split("/")))
+      .filter((w) => w.trim().length > 1);
+    // Emoji or marks alone match no job ad, so no email would come. As
+    // subscribers.py: a job needs a letter (accents removed) or a number.
+    const hasWord = (w) => /[a-z0-9]/.test(w.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase());
+    if (!jobs.some(hasWord)) return showError(MESSAGES.invalid_prefs, f.wants);
+    if (jobs.length > 3) {
       return showError("Enter 3 jobs or fewer. Then try again.", f.wants);
     }
     // The same rule as the database: every job email shows the first name.
