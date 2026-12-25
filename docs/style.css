@@ -110,8 +110,10 @@ section { padding: 48px 0; border-top: 1px solid var(--rule); }
 
 /* --- header ------------------------------------------------------------- */
 
+/* wrap: at 160px (a 320px phone at 200% zoom) the links go under the brand,
+   so the page does not scroll sideways */
 .top {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
   padding: 24px 0;
 }
 .brand {
@@ -127,7 +129,7 @@ section { padding: 48px 0; border-top: 1px solid var(--rule); }
 .pill::before { background: var(--accent); }
 .pill::after  { background: var(--btn-edge); }
 
-.top nav { display: flex; gap: 20px; font-size: 1rem; }
+.top nav { display: flex; flex-wrap: wrap; gap: 20px; font-size: 1rem; }
 /* Small links get a 44px tall tap area. The negative margin keeps the layout. */
 .brand, .top nav a, footer a, details.more summary { padding-block: 10px; margin-block: -10px; }
 footer a { display: inline-block; }
@@ -218,7 +220,7 @@ select {
 /* the optional extras, folded away */
 details.more { margin-top: 24px; }
 details.more summary {
-  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer;
   font-size: 1.125rem; font-weight: 500; color: var(--link); list-style: none;
 }
 details.more summary .sum { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }

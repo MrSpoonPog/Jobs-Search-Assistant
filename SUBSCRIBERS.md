@@ -86,6 +86,9 @@ the jobs a person wants, or the job titles found.
    - Email forwarding from `jobs@your-domain.co.uk` to an inbox you read.
      Most registrars have this for free. People sometimes reply "stop"; if
      the reply bounces, they often press "Report spam" instead.
+   - If Resend offers click tracking or open tracking for your domain,
+     leave both off. Click tracking changes every link in the email, so the
+     tracking service would get each person's unsubscribe link.
 3. Go to **API Keys**, then **Create API Key**, and choose "Sending access".
    Copy the key now: Resend shows it only once. You need it in the next step,
    in step 5, and for a real test on your computer.
