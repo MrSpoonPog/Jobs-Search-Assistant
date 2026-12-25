@@ -1370,7 +1370,13 @@ def _hit(word, text, also=()):
 # "mathematics teacher" job. Only in a title, and only when the title then
 # has all the wanted words: "Head of Mathematics" is not a close match for
 # "maths teacher", and "Teacher of Mathematics" is not one for "head of maths".
-SAME_IN_TITLE = {"maths": "mathematics", "math": "mathematics", "mathematics": "maths?"}
+# Also the names of special needs work: "SEND Teaching Assistant" and "Special
+# Needs Teaching Assistant" are "SEN teaching assistant" jobs ("sen" is a short
+# word, so it must be a whole word, and "send" is not "sen"), and a "SENDCo"
+# is a "SENCO". Not in an ad text: "send" there is often "send your CV".
+_SPECIAL = r"special (?:educational )?needs?"
+SAME_IN_TITLE = {"maths": "mathematics", "math": "mathematics", "mathematics": "maths?",
+                 "sen": rf"send|{_SPECIAL}", "send": rf"sen|{_SPECIAL}", "senco": r"sendcos?", "sendco": r"sencos?"}
 
 
 def _title_hit(word, title, also=()):
