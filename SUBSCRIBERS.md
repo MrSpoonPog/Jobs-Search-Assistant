@@ -855,7 +855,8 @@ them. Every 3 months or so:
    (`cloud`, `cyber`, `it_support`, `software`, `data`, `healthcare`,
    `social_care`, `teaching`, `public_sector`, `finance`, `admin`,
    `trades_construction`, `engineering`, `hospitality_retail`,
-   `marketing_creative`, `hr`, `law`, `science`), `students`, or `all`.
+   `marketing_creative`, `hr`, `law`, `science`, `driving`), `students`, or
+   `all`.
    `nations` is `uk`, or any of `england`, `scotland`, `wales` and
    `northern ireland`; if it is not `uk`, name the nations in `who`.
    `situations` (optional) limits the tip to people who chose `student`,

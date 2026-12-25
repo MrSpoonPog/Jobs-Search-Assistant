@@ -2125,6 +2125,12 @@ FIELD_WORDS = {
     "science": r"(?<!computer )(?<!data )(?:geo|neuro|bio)?scien\w*|lab|laboratory|"
                r"(?:bio)?chemist\w*|\w*biolog\w*|research (?:assistant|scientist|technician|associate|fellow)|"
                r"biomedical|physics|physicist|environmental|ecolog\w*|geolog\w*|forensic\w*|postdoc\w*",
+    # Lorry and van drivers. Not "bus driver", "taxi driver", "forklift
+    # driver" or "reach truck driver" (the tips here are for HGV training),
+    # and not "HGV mechanic".
+    "driving": r"(?:hgv|lgv)(?! (?:mechanic|technician|fitter|engineer|vehicle|tyre|parts|workshop))|lorry drivers?|"
+               r"(?:class ?[12]|cat(?:egory)? ?c1?(?: ?\+ ?e)?|c ?\+ ?e|c1|7 ?\.? ?5 ?(?:t|tonnes?)|"
+               r"van|delivery|multidrop|courier|tipper|tanker|haulage|dray) drivers?",
 }
 
 # A wanted job that names a teacher, lecturer or tutor is a teaching job: the
@@ -2145,7 +2151,8 @@ FIELD_NAME = {"cyber": "cyber security", "cloud": "cloud", "it_support": "IT sup
               "teaching": "teaching and school", "public_sector": "public sector", "finance": "finance",
               "admin": "office and admin", "trades_construction": "trade and construction",
               "engineering": "engineering", "hospitality_retail": "hospitality and retail",
-              "marketing_creative": "marketing and creative", "hr": "HR", "law": "law", "science": "science"}
+              "marketing_creative": "marketing and creative", "hr": "HR", "law": "law", "science": "science",
+              "driving": "lorry and van driving"}
 NATIONS = {"uk", "england", "scotland", "wales", "northern ireland"}
 
 

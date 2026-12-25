@@ -294,6 +294,40 @@
    "check": "opened"
   },
   {
+   "id": "hgv-skills-bootcamp",
+   "fields": [
+    "driving"
+   ],
+   "title": "Free HGV driver training",
+   "cost": "Free",
+   "who": "Age 19 or over in England, with a full car driving licence",
+   "what": "Free courses of up to 16 weeks for new or returning HGV drivers. They cover your provisional licence, medical and the 4 Driver CPC tests.",
+   "url": "https://www.gov.uk/training-hgv/skills-bootcamps",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "hgv-level-2-qualification",
+   "fields": [
+    "driving"
+   ],
+   "title": "Free HGV driving qualification",
+   "cost": "Free if you meet the rules (fees vary)",
+   "who": "Age 19 or over in England, unemployed or earning less than the limit on the page (more in some areas)",
+   "what": "A Level 2 Certificate in Driving Goods Vehicles includes the 4 Driver CPC tests. You can start driving professionally before you pass all 4.",
+   "url": "https://www.gov.uk/training-hgv/vocational-qualifications",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
    "id": "essential-digital-skills",
    "fields": [
     "admin"
