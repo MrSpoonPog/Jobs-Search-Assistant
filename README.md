@@ -7,6 +7,9 @@ new appears.
 No scraping. Every source is an official JSON API or a documented applicant
 tracking system feed, so nothing breaks when a careers page gets redesigned.
 
+**Want other people to get job emails too?** See [SUBSCRIBERS.md](SUBSCRIBERS.md)
+for Low Noise, the public sign-up page.
+
 **New here? Read [USER_GUIDE.md](USER_GUIDE.md).** It covers setup, daily use,
 tuning and troubleshooting in full. This README is the short version.
 
@@ -58,7 +61,9 @@ filters are behaving. Check the ordering looks sane, then drop `--dry-run`.
 
 ### 5. Put it on GitHub Actions so it runs itself
 
-Push to a **private** repo. Then Settings, Secrets and variables, Actions, and
+Push to a GitHub repo. If you use Low Noise, keep the repo public: its
+sign-up page (GitHub Pages) and its free daily run need that (see
+[SUBSCRIBERS.md](SUBSCRIBERS.md)). Then Settings, Secrets and variables, Actions, and
 add: `SMTP_USER`, `SMTP_PASS`, `EMAIL_TO`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`,
 `REED_API_KEY`.
 

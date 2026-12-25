@@ -1,0 +1,6 @@
+/* Only when JavaScript is off: each page loads this file from a <noscript>
+   in its <head>. A file, not a <style>, because the pages'
+   Content-Security-Policy (style-src 'self') blocks <style> in the page.
+   It hides what needs JavaScript: the sign-up form, the Confirm and
+   Unsubscribe buttons, and the support links (app.js fills them in). */
+.js-only, [data-support] { display: none; }

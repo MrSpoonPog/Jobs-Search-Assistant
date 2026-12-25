@@ -1,0 +1,771 @@
+{
+ "about": "Tips for the job emails and docs/tips.html. See SUBSCRIBERS.md, 'Updating the tips'. A tip goes out only while 'checked' is less than 183 days old and 'ends' has not passed.",
+ "tips": [
+  {
+   "id": "aws-skill-builder",
+   "fields": [
+    "cloud"
+   ],
+   "title": "AWS Skill Builder",
+   "cost": "Free",
+   "who": "Anyone with a free account",
+   "what": "Learn cloud basics at your own pace. Start with AWS Cloud Practitioner Essentials, a free course.",
+   "url": "https://aws.amazon.com/training/digital/",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "search"
+  },
+  {
+   "id": "aws-next-exam-half-price",
+   "fields": [
+    "cloud"
+   ],
+   "title": "Half price on your next AWS exam",
+   "cost": "50% off 1 exam",
+   "who": "Anyone who has passed an AWS Certification exam",
+   "what": "After you pass 1 AWS exam, your AWS Certification account gives you 50% off your next AWS exam.",
+   "url": "https://aws.amazon.com/certification/benefits/",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "search"
+  },
+  {
+   "id": "microsoft-learn",
+   "fields": [
+    "it_support",
+    "cloud"
+   ],
+   "title": "Microsoft Learn",
+   "cost": "Free (exams cost extra)",
+   "who": "Anyone",
+   "what": "Learn Azure, Microsoft 365 and other Microsoft tools in short online modules. You do not need an account.",
+   "url": "https://learn.microsoft.com/en-us/training/",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "search"
+  },
+  {
+   "id": "cisco-junior-cyber-analyst",
+   "fields": [
+    "cyber"
+   ],
+   "title": "Cisco junior cyber security path",
+   "cost": "Free (the exam costs extra)",
+   "who": "Anyone",
+   "what": "Free online courses that prepare you for the entry-level Cisco CCST Cybersecurity exam.",
+   "url": "https://www.netacad.com/career-paths/cybersecurity",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "search"
+  },
+  {
+   "id": "tryhackme-free-rooms",
+   "fields": [
+    "cyber"
+   ],
+   "title": "TryHackMe free rooms",
+   "cost": "Free (Premium is paid)",
+   "who": "Anyone with a free account",
+   "what": "Practise hands-on cyber security skills in free rooms. You do not need a payment card.",
+   "url": "https://tryhackme.com/free-rooms",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "search"
+  },
+  {
+   "id": "cisco-networking-basics",
+   "fields": [
+    "it_support"
+   ],
+   "title": "Cisco Networking Basics",
+   "cost": "Free",
+   "who": "Anyone",
+   "what": "Learn how networks, devices and protocols work in a free beginner course with labs.",
+   "url": "https://www.netacad.com/courses/networking-basics",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "search"
+  },
+  {
+   "id": "kaggle-learn",
+   "fields": [
+    "data"
+   ],
+   "title": "Kaggle Learn",
+   "cost": "Free",
+   "who": "Anyone with a free account",
+   "what": "Learn Python and pandas in short hands-on courses. You get a free certificate for each course that you finish.",
+   "url": "https://www.kaggle.com/learn",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "search"
+  },
+  {
+   "id": "freecodecamp",
+   "fields": [
+    "software",
+    "data"
+   ],
+   "title": "freeCodeCamp",
+   "cost": "Free",
+   "who": "Anyone",
+   "what": "Learn web development and Python online at your own pace. Then pass an exam to get a free certification.",
+   "url": "https://www.freecodecamp.org/",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened (official source files)"
+  },
+  {
+   "id": "the-odin-project",
+   "fields": [
+    "software"
+   ],
+   "title": "The Odin Project",
+   "cost": "Free",
+   "who": "Anyone",
+   "what": "Work through a free full-stack web development course and build projects that you can show to employers.",
+   "url": "https://www.theodinproject.com/",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened (official source files)"
+  },
+  {
+   "id": "github-student-developer-pack",
+   "fields": [
+    "software"
+   ],
+   "title": "GitHub Student Developer Pack",
+   "cost": "Free",
+   "who": "Students aged 13 or over at a school, college or university",
+   "what": "Verified students get free developer tools from GitHub's partners, and free access to GitHub Copilot.",
+   "url": "https://education.github.com/pack",
+   "nations": [
+    "uk"
+   ],
+   "situations": [
+    "student"
+   ],
+   "checked": "2026-12-24",
+   "ends": "no end date shown",
+   "check": "opened (official source files)"
+  },
+  {
+   "id": "free-courses-for-jobs",
+   "fields": [
+    "all",
+    "finance",
+    "admin",
+    "trades_construction",
+    "engineering",
+    "healthcare",
+    "social_care",
+    "teaching",
+    "hospitality_retail",
+    "science",
+    "public_sector",
+    "it_support",
+    "data"
+   ],
+   "title": "Free Courses for Jobs",
+   "cost": "Free",
+   "who": "Age 19 or over in England, unemployed or earning less than the limit on the page",
+   "what": "The government pays the course fees for a level 3 qualification, or a level 2 one in construction, engineering or manufacturing.",
+   "url": "https://www.gov.uk/guidance/free-courses-for-jobs",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "apprenticeships-england",
+   "fields": [
+    "all",
+    "students",
+    "hr",
+    "law",
+    "marketing_creative",
+    "finance"
+   ],
+   "title": "Find an apprenticeship",
+   "cost": "Paid job with study",
+   "who": "Age 16 or over in England, not in education (full or part-time) when you start",
+   "what": "An apprenticeship is a paid job with study. You can start one even if you already have a degree.",
+   "url": "https://www.gov.uk/apply-apprenticeship",
+   "nations": [
+    "england"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "careers-advice-england",
+   "fields": [
+    "all"
+   ],
+   "title": "Free careers advice",
+   "cost": "Free",
+   "who": "Anyone in England",
+   "what": "Call 0800 072 0288 free, or go online, to talk to a qualified careers adviser about your next step.",
+   "url": "https://www.gov.uk/government/news/free-careers-support-now-available-through-jobcentres",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "jobcentre-work-experience",
+   "fields": [
+    "all",
+    "admin",
+    "hospitality_retail"
+   ],
+   "title": "Jobcentre work experience",
+   "cost": "Free (you keep your benefits)",
+   "who": "People on Universal Credit or Jobseeker's Allowance, of any age",
+   "what": "Ask your work coach about a placement of 2 to 8 weeks. Examples are an office, a shop or a restaurant.",
+   "url": "https://www.gov.uk/guidance/universal-credit-and-jobseekers-allowance-jsa-back-to-work-schemes#work-experience",
+   "nations": [
+    "england",
+    "scotland",
+    "wales"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened",
+   "situations": [
+    "between",
+    "career_change"
+   ]
+  },
+  {
+   "id": "cscs-card-funding",
+   "fields": [
+    "trades_construction"
+   ],
+   "title": "Free CSCS card on a course",
+   "cost": "Free card and test",
+   "who": "Adults in England on a level 2 or 3 construction course funded by the Adult Skills Fund (rules differ in some city regions)",
+   "what": "Ask your training provider to pay for your CSCS card and test.",
+   "url": "https://www.gov.uk/government/publications/adult-skills-fund-funding-rules/adult-skills-fund-funding-and-performance-management-rules-2026-to-2027",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "2027-07-31",
+   "check": "opened"
+  },
+  {
+   "id": "hgv-skills-bootcamp",
+   "fields": [
+    "driving"
+   ],
+   "title": "Free HGV driver training",
+   "cost": "Free",
+   "who": "Age 19 or over in England, with a full car driving licence",
+   "what": "Free courses of up to 16 weeks for new or returning HGV drivers. They cover your provisional licence, medical and the 4 Driver CPC tests.",
+   "url": "https://www.gov.uk/training-hgv/skills-bootcamps",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "hgv-level-2-qualification",
+   "fields": [
+    "driving"
+   ],
+   "title": "Free HGV driving qualification",
+   "cost": "Free if you meet the rules (fees vary)",
+   "who": "Age 19 or over in England, unemployed or earning less than the limit on the page (more in some areas)",
+   "what": "A Level 2 Certificate in Driving Goods Vehicles includes the 4 Driver CPC tests. You can start driving professionally before you pass all 4.",
+   "url": "https://www.gov.uk/training-hgv/vocational-qualifications",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "essential-digital-skills",
+   "fields": [
+    "admin"
+   ],
+   "title": "Free basic digital skills course",
+   "cost": "Free",
+   "who": "Age 19 or over in England, without essential digital skills",
+   "what": "Get a free qualification in the basic computer skills that most jobs need.",
+   "url": "https://www.gov.uk/guidance/free-qualifications-for-adults-with-low-digital-skills",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "free-english-maths",
+   "fields": [
+    "all",
+    "admin",
+    "hospitality_retail"
+   ],
+   "title": "Free English and maths",
+   "cost": "Normally free",
+   "who": "Age 16 or over in England, after school",
+   "what": "Study English or maths up to GCSE level at a college or adult education centre. You normally do not pay.",
+   "url": "https://www.gov.uk/improve-english-maths-it-skills",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "gors-sandwich-placement",
+   "fields": [
+    "science",
+    "engineering",
+    "data",
+    "software"
+   ],
+   "title": "Government research placement year",
+   "cost": "Paid, about £25,000 (£28,000 in London)",
+   "who": "Students on a degree with at least half maths or other number-based modules, who return for a final year",
+   "what": "Spend a paid year in a government department, for students interested in a career in government analysis. Applications usually open from January to March.",
+   "url": "https://www.gov.uk/guidance/government-operational-research-service-sandwich-student-scheme",
+   "nations": [
+    "uk"
+   ],
+   "situations": [
+    "student"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "nhs-learning-support-fund",
+   "fields": [
+    "healthcare"
+   ],
+   "title": "NHS Learning Support Fund",
+   "cost": "£5,000 a year grant",
+   "who": "Students on eligible nursing, midwifery, paramedic and allied health courses in England",
+   "what": "Eligible healthcare students can claim a training grant of £5,000 each academic year. Apply within 6 months of the start of each year.",
+   "url": "https://www.nhsbsa.nhs.uk/nhs-learning-support-fund-lsf",
+   "nations": [
+    "england"
+   ],
+   "situations": [
+    "student"
+   ],
+   "not_for_lsf_excluded_courses": true,
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "social-work-bursary",
+   "fields": [
+    "social_care"
+   ],
+   "title": "Social Work Bursary",
+   "cost": "Grant (the amount is set each year)",
+   "who": "Social work students who normally live in England, on an approved course",
+   "what": "It is a grant for living costs while you study social work. Your university nominates students, and places are limited.",
+   "url": "https://www.nhsbsa.nhs.uk/social-work-bursary-swb",
+   "nations": [
+    "england"
+   ],
+   "situations": [
+    "student"
+   ],
+   "checked": "2026-12-25",
+   "ends": "2027-03-21",
+   "check": "opened"
+  },
+  {
+   "id": "sector-based-work-academy",
+   "fields": [
+    "all",
+    "social_care",
+    "hospitality_retail"
+   ],
+   "title": "Sector-based work academy",
+   "cost": "Free",
+   "who": "People on benefits in England or Scotland, through their work coach",
+   "what": "Ask your work coach about up to 6 weeks of training and work experience, then a job interview or help with the employer's application process.",
+   "url": "https://www.gov.uk/guidance/universal-credit-and-jobseekers-allowance-jsa-back-to-work-schemes#sector-based-work-academy-programmes-swaps",
+   "nations": [
+    "england",
+    "scotland"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened",
+   "situations": [
+    "between",
+    "career_change"
+   ]
+  },
+  {
+   "id": "youth-guarantee-work-experience",
+   "fields": [
+    "students"
+   ],
+   "title": "Youth Guarantee work experience",
+   "cost": "Free",
+   "who": "Age 16 to 24 on Universal Credit in England, Scotland or Wales",
+   "what": "Ask your work coach about 2 to 8 weeks of work experience. You keep getting Universal Credit.",
+   "url": "https://www.gov.uk/guidance/help-to-find-work-for-universal-credit-claimants-aged-16-to-24",
+   "nations": [
+    "england",
+    "scotland",
+    "wales"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened",
+   "situations": [
+    "student",
+    "graduate",
+    "between",
+    "career_change"
+   ]
+  },
+  {
+   "id": "teacher-training-bursaries-2027",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Teacher training bursaries",
+   "cost": "Bursary of £5,000 to £18,000, or scholarship of £12,000 or £20,000",
+   "who": "Postgraduate trainees in England in eligible subjects, for courses from August 2027",
+   "what": "Trainee teachers in chemistry, computing, maths, physics, languages and some other subjects can get a bursary.",
+   "url": "https://www.gov.uk/government/publications/funding-initial-teacher-training-itt/funding-initial-teacher-training-itt-2027-to-2028-academic-year",
+   "nations": [
+    "england"
+   ],
+   "not_for_primary_teachers": true,
+   "not_for_lecturers": true,
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "teacher-degree-apprenticeship",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Teacher degree apprenticeship",
+   "cost": "Paid job with study",
+   "who": "Age 16 or over, a resident of England for the last 3 years or more, with GCSE English and maths at grade 4 or above, and A levels",
+   "what": "Train to teach without a degree.",
+   "url": "https://www.gov.uk/find-teacher-training-courses",
+   "nations": [
+    "england"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "civil-service-apprenticeships",
+   "fields": [
+    "public_sector",
+    "students",
+    "finance",
+    "law",
+    "science",
+    "engineering",
+    "cyber",
+    "software",
+    "it_support",
+    "data",
+    "admin"
+   ],
+   "title": "Civil Service apprenticeships",
+   "cost": "Paid job with study",
+   "who": "Age 16 or over, anywhere in the UK, who meet the nationality rules",
+   "what": "Earn a wage in a government job while you study for a qualification, from level 2 to level 7.",
+   "url": "https://www.civil-service-careers.gov.uk/apprenticeships/",
+   "nations": [
+    "uk"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "intern-pay-rights",
+   "fields": [
+    "students"
+   ],
+   "title": "Your pay as an intern",
+   "cost": "Free advice",
+   "who": "Interns and people on work placements",
+   "what": "An intern who counts as a worker is normally due the National Minimum Wage. Placements that are part of a course are different.",
+   "url": "https://www.gov.uk/employment-rights-for-interns",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "gls-trainee-solicitor-scheme",
+   "fields": [
+    "law"
+   ],
+   "title": "Government legal trainee solicitor scheme",
+   "cost": "Paid job with study",
+   "who": "People who want to qualify as a solicitor in a government legal team",
+   "what": "Train as a solicitor in a government department, which has its own funding for the Solicitors Qualifying Examination (SQE). Applications should open in April 2027.",
+   "url": "https://www.gov.uk/guidance/government-legal-service-gls-legal-trainee-scheme-how-to-apply",
+   "nations": [
+    "uk"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "fe-teacher-retention-payment",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Extra pay for further education teachers",
+   "cost": "Payment of £2,000 to £6,000",
+   "who": "Further education teachers in England in their first 5 years who teach construction, chemistry, computing, engineering, maths or physics",
+   "what": "Claim a payment if you teach an eligible subject in further education. You can claim from 1 March to 31 May 2027.",
+   "url": "https://www.gov.uk/guidance/targeted-retention-incentive-payments-for-fe-teachers",
+   "nations": [
+    "england"
+   ],
+   "only_for_teachers": true,
+   "not_for_primary_teachers": true,
+   "not_for_secondary_teachers": true,
+   "checked": "2026-12-25",
+   "ends": "2027-05-31",
+   "check": "opened"
+  },
+  {
+   "id": "school-teacher-retention-payment",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Extra pay for shortage subject teachers",
+   "cost": "Payment of £2,000 to £6,000",
+   "who": "Teachers in England in their first 5 years of teaching as a qualified teacher, at an eligible state-funded secondary or special school, who teach chemistry, computing, maths or physics",
+   "what": "Claim a payment if you teach an eligible subject at an eligible school. You can claim from 1 March to 31 May 2027.",
+   "url": "https://www.gov.uk/guidance/targeted-retention-incentive-payments-for-school-teachers",
+   "nations": [
+    "england"
+   ],
+   "only_for_teachers": true,
+   "not_for_primary_teachers": true,
+   "not_for_lecturers": true,
+   "checked": "2026-12-25",
+   "ends": "2027-05-31",
+   "check": "opened"
+  },
+  {
+   "id": "npq-funding",
+   "fields": [
+    "teaching"
+   ],
+   "title": "Funded national professional qualifications",
+   "cost": "Free if you can get funding",
+   "who": "Teachers and leaders in many state-funded schools and settings in England",
+   "what": "Take a national professional qualification, such as leading teaching or special educational needs co-ordinator (SENCO). If you can get funding, it pays the course fees.",
+   "url": "https://www.gov.uk/guidance/apply-for-a-national-professional-qualification-npq",
+   "nations": [
+    "england"
+   ],
+   "only_for_teachers_leaders": true,
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "nhs-bursary-medical-dental",
+   "fields": [
+    "healthcare"
+   ],
+   "title": "NHS Bursary for medicine and dentistry",
+   "cost": "Grant, bursary and help with fees",
+   "who": "Medical and dental students who normally live in England, on a 5 or 6 year course or a 3 or 4 year graduate entry course",
+   "what": "Get a £1,081 grant, a bursary that depends on income, and help with tuition fees. The page says which years it covers.",
+   "url": "https://www.nhsbsa.nhs.uk/nhs-bursary",
+   "nations": [
+    "england"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened",
+   "situations": [
+    "student"
+   ],
+   "only_for_doctors_dentists": true
+  },
+  {
+   "id": "gors-data-science-apprenticeship",
+   "fields": [
+    "data",
+    "public_sector"
+   ],
+   "title": "Data science degree apprenticeship",
+   "cost": "Paid job with study, from about £28,000 (£31,000 in London)",
+   "who": "School leavers and career changers in England or Wales, with grade 5 GCSE maths, grade 4 GCSE English, and BBC at A level including maths",
+   "what": "Earn a salary in a government analysis team while you study for a data science degree. Applications open each February.",
+   "url": "https://www.gov.uk/guidance/gors-level-6-data-science-apprenticeship",
+   "nations": [
+    "england",
+    "wales"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "gsr-degree-apprenticeship",
+   "fields": [
+    "data",
+    "public_sector"
+   ],
+   "title": "Social research degree apprenticeship",
+   "cost": "Paid job with study (no degree fees)",
+   "who": "People in England with no degree, with 5 GCSEs, including maths and English at grade 4, and 96 UCAS points or more",
+   "what": "Work as a government social researcher 4 days a week and study online for a degree on the fifth. Applications usually open each January.",
+   "url": "https://www.gov.uk/guidance/government-social-research-degree-apprenticeship-programme",
+   "nations": [
+    "england"
+   ],
+   "situations": [
+    "student",
+    "working",
+    "between",
+    "career_change",
+    "other"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "dstl-apprenticeships",
+   "fields": [
+    "science",
+    "engineering",
+    "software"
+   ],
+   "title": "Defence science apprenticeships",
+   "cost": "Paid job with study (pay in each job ad)",
+   "who": "Age 18 or over, for places mostly near Salisbury or Fareham, in England",
+   "what": "Train and earn in science, engineering or software at the Defence Science and Technology Laboratory. Places are on Civil Service Jobs from December to March.",
+   "url": "https://www.gov.uk/guidance/become-an-apprentice-at-dstl",
+   "nations": [
+    "england"
+   ],
+   "levels": [
+    "any",
+    "intern",
+    "entry",
+    "junior"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  },
+  {
+   "id": "cyber-direct-entry",
+   "fields": [
+    "cyber"
+   ],
+   "title": "Direct entry into military cyber roles",
+   "cost": "Paid job, over £40,000 to start",
+   "who": "People with proven cyber skills, who may not need formal qualifications",
+   "what": "Join the armed forces straight into a cyber role, with shorter military training. You apply through the Royal Navy, Army or RAF.",
+   "url": "https://www.gov.uk/guidance/cyber-direct-entry-scheme",
+   "nations": [
+    "uk"
+   ],
+   "checked": "2026-12-25",
+   "ends": "no end date shown",
+   "check": "opened"
+  }
+ ]
+}

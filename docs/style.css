@@ -1,0 +1,383 @@
+/* Subtle dark green: neutral off-white and grey type on a dark grey with a
+   faint green tint. Green is only an accent: links, buttons, the brand mark
+   and keyboard focus. Headings and body text are never green, so the
+   information comes first (as in the best text-first newsletters).
+
+   Rules that keep it usable (NN/g, WCAG):
+   - Only buttons are filled, and they have a raised edge that moves when pressed.
+   - Links are always underlined.
+   - Choices look like tick boxes or radio dots, never like buttons.
+   - Information that does nothing gets no box, border or button shape.
+   - Text colours keep at least 4.5:1 contrast on the page background.
+     Body text and headings keep at least 7:1 (WCAG AAA).
+   - Hierarchy comes from size and colour, not weight: 400 for text, 500 for
+     labels and headings, 600 only for buttons, the brand and bold words.
+   - Spacing is on a 4px grid. One easing curve for all motion.
+   (Polish pass with unslop by Damir Sokolovsky, @heydamir, CC BY 4.0.) */
+
+/* Arial, changed to the size of Source Sans 3, so the text does not jump
+   when the web font arrives. */
+@font-face {
+  font-family: "Source Sans 3 fallback"; font-weight: 400 500;
+  src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+  size-adjust: 94.5%; ascent-override: 108.4%; descent-override: 42.3%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Sans 3 fallback"; font-weight: 600 900;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Liberation Sans Bold");
+  size-adjust: 93.5%; ascent-override: 109.5%; descent-override: 42.8%; line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Source Sans 3"; font-style: normal; font-weight: 400 900; font-display: swap;
+  src: url("fonts/source-sans-3.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Source Sans 3"; font-style: italic; font-weight: 400 900; font-display: swap;
+  src: url("fonts/source-sans-3-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("fonts/jetbrains-mono.woff2") format("woff2");
+}
+
+:root {
+  /* background: dark grey with a faint green tint, not pure black */
+  --bg:        #121815;   /* page */
+  --surface:   #19211d;   /* the sample email frame */
+  --well:      #0b100d;   /* inside of inputs: darker, so fields look hollow */
+
+  /* type: neutral, so the information comes first */
+  --head:      #eef2ef;   /* headings: off-white, not pure white, 15.9:1 */
+  --text:      #d5ddd8;   /* body text: 13.0:1 */
+  --strong:    #eef2ef;   /* labels, bold words, typed text: 15.9:1 */
+  --muted:     #97a59d;   /* hints, meta: 7.0:1 */
+  --rule:      #2b3630;   /* dividers (decoration only) */
+
+  /* the green accent, used sparingly */
+  --link:      #9fd3b2;   /* links: soft green, always underlined, 10.7:1 */
+  --accent:    #7fc49a;   /* brand mark: 8.8:1 */
+  --btn:       #2f7350;   /* button fill: dark green */
+  --btn-hover: #347b56;   /* button fill on hover: one step lighter, 4.7:1 with --btn-ink */
+  --btn-ink:   #f4f7f5;   /* text on buttons, 5.3:1 */
+  --btn-edge:  #1c4a33;   /* the raised edge under a button */
+  --focus:     #a8e6bf;   /* keyboard focus only, 12.6:1 */
+
+  /* status */
+  --warn:      #e8c547;
+  --error:     #f08a8a;
+
+  --read: "Source Sans 3", "Source Sans 3 fallback", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fade: 150ms var(--ease);
+
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  overflow-wrap: break-word;   /* a long email address must not widen the page */
+  font: 400 1.25rem/1.6 var(--read);
+  color: var(--text);
+  background: var(--bg);
+}
+
+h1, h2, h3 { font-family: var(--read); color: var(--head); line-height: 1.15; font-weight: 500; text-wrap: balance; }
+h2 { font-size: 1.875rem; margin: 0 0 12px; letter-spacing: -0.01em; }
+h3 { font-size: 1.375rem; margin: 0 0 8px; }
+p  { margin: 0 0 16px; }
+strong { font-weight: 600; color: var(--strong); }
+
+a {
+  color: var(--link); text-decoration: underline;
+  text-decoration-thickness: 1px; text-underline-offset: 3px;
+  transition: text-decoration-thickness var(--fade);
+}
+a:hover { text-decoration-thickness: 3px; }
+
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+/* Headings and blocks that get focus from code (to read out a result) are not
+   controls, so they get no ring: a ring would make them look pressable. */
+[tabindex="-1"]:focus-visible { outline: none; }
+
+.wrap { width: min(46rem, 100% - 40px); margin: 0 auto; }
+
+section { padding: 48px 0; border-top: 1px solid var(--rule); }
+
+/* --- header ------------------------------------------------------------- */
+
+/* wrap: at 160px (a 320px phone at 200% zoom) the links go under the brand,
+   so the page does not scroll sideways */
+.top {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 24px 0;
+}
+.brand {
+  display: inline-flex; align-items: center; gap: 12px;
+  font-weight: 600; font-size: 1.125rem; color: var(--strong); text-decoration: none;
+}
+.brand:hover { text-decoration: none; }
+.pill {
+  display: inline-flex; width: 30px; height: 13px; border-radius: 999px;
+  overflow: hidden; transform: rotate(-32deg);
+}
+.pill::before, .pill::after { content: ""; flex: 1; }
+.pill::before { background: var(--accent); }
+.pill::after  { background: var(--btn-edge); }
+
+.top nav { display: flex; flex-wrap: wrap; gap: 20px; font-size: 1rem; }
+/* Small links get a 44px tall tap area. The negative margin keeps the layout. */
+.brand, .top nav a, footer a, details.more summary { padding-block: 10px; margin-block: -10px; }
+footer a { display: inline-block; }
+/* Wider tap areas on short links ("Tips"). The footer's " · " is narrow, so
+   its links take 3px more space each side, and no 2 tap areas overlap. */
+.top nav a { padding-inline: 8px; margin-inline: -8px; }
+footer a { padding-inline: 8px; margin-inline: -5px; }
+
+/* --- intro -------------------------------------------------------------- */
+
+.intro { padding: 40px 0 8px; }
+h1 { font-size: clamp(2.5rem, 6.4vw, 3.75rem); line-height: 1.06; letter-spacing: -0.025em; margin: 0 0 24px; }
+/* One sentence to a line, so a line never ends in the middle of one */
+h1 .line { display: block; text-wrap: balance; }
+.lede { font-size: 1.375rem; max-width: 36rem; }
+
+/* --- form --------------------------------------------------------------- */
+
+.signup { padding: 20px 0 48px; }
+
+.field + .field, .row + .field, .field + .row, .row + .row { margin-top: 20px; }
+.row { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: end; }
+/* in em, so the row stacks earlier when the browser text is bigger */
+@media (max-width: 46em) { .row { grid-template-columns: 1fr; } }
+
+label, .label {
+  display: block; margin-bottom: 8px;
+  font-size: 1.125rem; font-weight: 500; color: var(--strong);
+  text-wrap: pretty;                   /* no single word alone on the last line */
+}
+.hint { font-weight: 400; font-size: 1rem; color: var(--muted); }
+
+#min_salary { max-width: 9em; }            /* at most 9 characters */
+input[type="text"], input[type="email"], input[type="number"], select {
+  width: 100%; font: 400 1.125rem/1.4 var(--read); color: var(--strong);
+  background: var(--well); border: 2px solid var(--muted); border-radius: 8px;
+  padding: 12px 16px; transition: border-color var(--fade);
+  scroll-margin-top: 4em;              /* focus after an error: a 2-line label stays in view */
+}
+input:hover, select:hover { border-color: var(--text); }
+input:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+input[aria-invalid="true"] { border-color: var(--error); }
+::placeholder { color: var(--muted); opacity: 1; }
+select {
+  appearance: none; padding-right: 44px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%),
+                    linear-gradient(135deg, var(--text) 50%, transparent 50%);
+  background-position: calc(100% - 24px) 54%, calc(100% - 18px) 54%;
+  background-size: 6px 6px; background-repeat: no-repeat;
+}
+
+/* tick boxes and radio dots - they look like choices, not buttons */
+.options { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; border: 0; }
+/* a ranked list (Level) reads down 1 column */
+.options.stack { flex-direction: column; align-items: flex-start; gap: 0; }
+.opt {
+  position: relative; display: inline-flex; align-items: flex-start; gap: 12px;
+  margin: 0; font-size: 1.125rem; font-weight: 400; color: var(--text); cursor: pointer;
+  padding: 4px 0;
+  line-height: 1.3;                    /* the lines of 1 option sit closer than 2 options */
+}
+/* The real input sits on the drawn box, so a browser or screen magnifier
+   that follows focus shows the whole box. */
+.opt input {
+  position: absolute; opacity: 0; margin: 0; cursor: inherit; font-size: inherit;
+  left: 0; top: calc(4px + (1.3em - 22px) / 2); width: 22px; height: 22px;
+}
+.opt .box {
+  flex: none; width: 22px; height: 22px; border: 2px solid var(--muted);
+  margin-top: calc((1.3em - 22px) / 2);  /* level with the first line */
+  border-radius: 4px; background: var(--well); display: grid; place-items: center;
+  transition: background-color var(--fade), border-color var(--fade);
+}
+.opt input[type="radio"] + .box { border-radius: 50%; }
+.opt:hover .box { border-color: var(--text); }
+.opt input:checked + .box { background: var(--btn); border-color: var(--btn); }
+.opt input[type="checkbox"]:checked + .box::after {
+  content: ""; width: 6px; height: 11px; margin-top: -3px;
+  border: solid var(--btn-ink); border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+.opt input[type="radio"]:checked + .box::after {
+  /* a border, not a background: Windows high contrast mode keeps borders */
+  content: ""; width: 0; height: 0; border: 4px solid var(--btn-ink); border-radius: 50%;
+}
+.opt input:checked ~ .txt { color: var(--strong); }
+.opt input:focus-visible + .box { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* the optional extras, folded away */
+details.more { margin-top: 24px; }
+details.more summary {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer;
+  font-size: 1.125rem; font-weight: 500; color: var(--link); list-style: none;
+}
+details.more summary .sum { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+details.more summary:hover .sum { text-decoration-thickness: 3px; }
+details.more summary::-webkit-details-marker { display: none; }
+/* The sign is drawn only: "/ ''" keeps screen readers from saying "plus". */
+details.more summary::before { content: "+"; content: "+" / ""; font-family: var(--mono); display: inline-block; width: 14px; }
+details.more[open] summary::before { content: "−"; content: "−" / ""; }
+details.more .inner { margin-top: 20px; padding-left: 20px; border-left: 2px solid var(--rule); }
+
+/* honeypot: hidden from people, visible to bots */
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* --- buttons: filled, raised, they move when pressed -------------------- */
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: 600 1.125rem/1.2 var(--read); letter-spacing: 0.01em; cursor: pointer;
+  color: var(--btn-ink); background: var(--btn); text-decoration: none;
+  /* transparent border: invisible here, but Windows high contrast mode draws it,
+     so a button still looks like a button there */
+  border: 2px solid transparent; border-radius: 8px; padding: 12px 24px;
+  box-shadow: 0 4px 0 var(--btn-edge);
+  transition: transform 80ms var(--ease), box-shadow 80ms var(--ease), background-color var(--fade);
+}
+.btn:hover { background: var(--btn-hover); text-decoration: none; color: var(--btn-ink); }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--btn-edge); }
+.btn[disabled], .btn[aria-disabled="true"] { background: var(--btn-edge); cursor: progress; transform: none; }
+/* Confirm page: "Back to the home page" and the one-time unsubscribe link get
+   a 44px tall tap area. The negative margin keeps the layout. */
+#ok > p > a[href="./"], #leave { display: inline-block; padding-block: 10px; margin-block: -10px; }
+/* "Send the form again": a 44px tap target on phones */
+.done a { padding-block: 11px; }
+
+/* second-level button: outlined, same shape and edge, less weight */
+.btn.alt {
+  color: var(--head); background: transparent; border-color: var(--head);
+  box-shadow: 0 4px 0 var(--btn-edge);
+  padding: 12px 20px; font-size: 1.125rem;
+  transition: transform 80ms var(--ease), box-shadow 80ms var(--ease), border-color var(--fade);
+}
+.btn.alt:hover { color: var(--strong); background: transparent; border-color: var(--strong); }
+.btn.alt:active { box-shadow: 0 1px 0 var(--btn-edge); }
+
+.submit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; margin-top: 24px; }
+.fine { font-size: 1rem; color: var(--muted); margin: 0; }
+
+/* --- messages ----------------------------------------------------------- */
+
+.notice { margin-top: 20px; padding-left: 16px; border-left: 3px solid; font-size: 1.125rem; display: none; }
+.notice.show { display: block; }
+.field > .notice { margin-top: 8px; }
+.notice.error { color: var(--error); scroll-margin: 1.5em; }
+.notice.warn  { color: var(--warn); }
+
+.fine + .fine { margin-top: 8px; }
+
+[hidden] { display: none !important; }
+
+/* Windows high contrast mode drops background images: give selects their own arrow back. */
+@media (forced-colors: active) {
+  select { appearance: auto; padding-right: 16px; }
+}
+
+/* --- sample email ------------------------------------------------------- */
+
+.sample-frame {
+  margin-top: 24px; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden;
+  background: var(--surface);
+}
+.sample-bar {
+  display: flex; justify-content: space-between; gap: 12px; padding: 8px 16px;
+  font: 0.8125rem/1.4 var(--mono); color: var(--text); border-bottom: 1px solid var(--rule);
+}
+.sample-frame iframe { display: block; width: 100%; height: 760px; border: 0; background: var(--bg); }
+.caption { font-size: 1rem; color: var(--muted); margin-top: 8px; }
+
+/* --- plain lists -------------------------------------------------------- */
+
+.points { margin: 0; padding: 0; list-style: none; }
+.points li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.points li:last-child { border-bottom: 0; }
+
+/* the tips page: 1 offer to a row, the name is the link */
+.tip-list, .prose .tip-list { margin: 0 0 8px; padding: 0; list-style: none; }
+.tip-list li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.tip-list li:last-child { border-bottom: 0; }
+.tip-list a { font-weight: 500; display: inline-block; padding-block: 10px; margin-block: -10px; }
+.prose .jump { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 0 0 8px; padding: 0; list-style: none; font-size: 1rem; }
+.jump a { display: inline-block; padding-block: 10px; min-width: 44px; text-align: center; }
+.prose h2[id], #kinds { scroll-margin-top: 24px; }
+/* "Back to the kinds of job" after each group, with a 44px tall tap area */
+.prose .back { margin: 0 0 8px; font-size: 1rem; }
+.back a { display: inline-block; padding-block: 10px; }
+.tip-meta { color: var(--muted); font-size: 1rem; }
+.points strong { display: block; color: var(--head); font-size: 1.375rem; font-weight: 500; margin-bottom: 4px; }
+
+.note p:last-child { margin-bottom: 0; }
+.sign { font-family: var(--mono); font-size: 0.9375rem; color: var(--muted); }
+
+.buttons { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 20px; }
+
+/* --- simple pages (confirm, unsubscribe, privacy) ----------------------- */
+
+.page { padding: 40px 0 24px; }
+.page .btn { margin-top: 8px; }
+.prose h2 { font-size: 1.5rem; margin: 32px 0 8px; }
+.prose h2:first-child { margin-top: 0; }
+.prose ul { padding-left: 24px; margin: 0 0 16px; }
+/* Space above one block. Classes, not style attributes: the pages'
+   Content-Security-Policy (style-src 'self') blocks style attributes. */
+.space-24 { margin-top: 24px; }
+.space-48 { margin-top: 48px; }
+
+/* --- footer ------------------------------------------------------------- */
+
+footer {
+  padding: 32px 0 48px; border-top: 1px solid var(--rule);
+  font-size: 1rem; color: var(--muted);
+}
+footer a { color: var(--text); }
+
+p, li { text-wrap: pretty; }           /* no single word alone on the last line */
+
+/* --- small screens ------------------------------------------------------ */
+
+@media (max-width: 600px) {
+  body { font-size: 1.125rem; }
+  .wide-only { display: none; }
+  .lede { font-size: 1.25rem; }
+  .row { grid-template-columns: 1fr; }
+  .wrap { width: calc(100% - 32px); }
+  .btn { width: 100%; }
+  .buttons .btn { width: auto; }
+  section { padding: 40px 0; }
+  .sample-frame iframe { height: 680px; }
+  /* Choices go down 1 column, so the boxes line up */
+  .options { flex-direction: column; align-items: flex-start; }
+}
+
+/* On touch screens each choice is 44px tall, so a finger can hit it */
+@media (max-width: 600px), (pointer: coarse) {
+  .opt { padding: 10px 0; min-height: 44px; }
+  .opt input { top: calc(10px + (1.3em - 22px) / 2); }
+  .options { gap: 0 24px; margin-bottom: -6px; }
+  .options-group > legend { margin-bottom: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .btn:active { transform: none; }
+}
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; }
+
+/* confirm.html: the settings that the link applies, shown before Confirm. */
+#what { margin: 0 0 16px; }
+#what dt { font-weight: 600; color: var(--strong); }
+#what dd { margin: 0 0 8px; overflow-wrap: anywhere; }

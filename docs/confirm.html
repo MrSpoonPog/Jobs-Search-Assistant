@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confirm - Low Noise</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#121815">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <noscript><link rel="stylesheet" href="noscript.css"></noscript>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Low Noise</span></a>
+      <nav aria-label="Page"><a href="privacy.html">Privacy</a></nav>
+    </header>
+    <main class="page">
+      <noscript>
+        <h1>Allow JavaScript to confirm</h1>
+        <p>This page needs JavaScript to confirm your email address. Allow JavaScript in your browser. Then open the link in the email again.</p>
+        <p>Until you confirm, I do not start your job emails or change your settings.</p>
+      </noscript>
+      <div id="ask" class="js-only">
+        <h1>One more step</h1>
+        <p>Press the button to confirm your email address. If you sent new settings, the button applies them.</p>
+        <div id="what-p" hidden>
+          <p>When you press Confirm, I use these settings:</p>
+          <dl id="what"></dl>
+          <p>If these are not your settings, do not press Confirm. Then nothing changes.</p>
+        </div>
+        <p id="what-none" hidden>I cannot show the settings for this link now. If you did not send the form, do not press Confirm. Then nothing changes.</p>
+        <button class="btn" type="button" id="go">Confirm</button>
+      </div>
+      <div id="ok" hidden>
+        <h1 id="ok-title">Confirmed</h1>
+        <p id="ok-text">I check for new job ads early in the morning (UK time), on the days you chose. If you are new, I also check at my next run. I email you only when I find new job ads.</p>
+        <div id="leave-p" hidden>
+          <p>Save this link. This page shows it only once: <a id="leave" href="unsubscribe.html">unsubscribe and delete my details</a>. To save it, press and hold or right-click the link. Then copy or bookmark it.</p>
+          <p>The link in the confirmation email does not work again. Each job email also has this unsubscribe link.</p>
+        </div>
+        <p><a href="./">Back to the home page</a></p>
+        <section class="support space-48" data-support aria-labelledby="support-h">
+          <h2 id="support-h">Support Low Noise</h2>
+          <p>If this helps you find a job, you can buy me a coffee or give £1 a month. It is optional, and everyone gets the same emails.</p>
+          <div class="buttons">
+            <a class="btn alt" data-link="coffeeUrl" href="#" target="_blank" rel="noopener">Buy me a coffee</a>
+            <a class="btn alt" data-link="monthlyUrl" href="#" target="_blank" rel="noopener">Give £1 a month</a>
+          </div>
+        </section>
+      </div>
+      <div id="bad" hidden>
+        <h1>That link did not work</h1>
+        <p>The link is more than 7 days old, you used it before, or I sent you a newer link.</p>
+        <p>Did you send the form again? Then open the link in the newest email from me. Only the newest link works.</p>
+        <p>Did you confirm before and not change your settings? Then you are signed up. You do not need to do anything. Did you unsubscribe? Then I deleted your details. To get job emails again, send the form again.</p>
+        <a class="btn" href="./">Go to the form</a>
+      </div>
+      <div id="cut" hidden>
+        <h1>This link is not complete</h1>
+        <p>Part of the link is missing. Open the link in your latest email again. If your email app breaks the link, copy all of it into your browser.</p>
+        <a class="btn" href="./">Go to the form</a>
+      </div>
+      <div id="fail" hidden>
+        <h1>Something went wrong on my side</h1>
+        <p>Your link can still work. Try again in a minute.</p>
+        <button class="btn" type="button" id="retry">Try again</button>
+      </div>
+    </main>
+    <footer>
+      <span data-brand>Low Noise</span> · <a href="./">Home</a> · <a href="tips.html">Tips</a> · <a href="privacy.html">Privacy</a>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="confirm.js" defer></script>
+</body>
+</html>

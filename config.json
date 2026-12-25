@@ -946,5 +946,18 @@
         "wrong cohort"
       ]
     ]
+  },
+  "subscribers": {
+    "_note": "Settings for subscribers.py (people who signed up on the website). Your own internbot settings above are not used for them. See SUBSCRIBERS.md.",
+    "brand_name": "Low Noise",
+    "site_url": "https://mrspoonpog.github.io/Jobs-Search-Assistant",
+    "email_from": "Low Noise <jobs@YOUR-DOMAIN.co.uk>",
+    "coffee_url": "",
+    "monthly_url": "",
+    "max_jobs_per_email": 12,
+    "min_score": 35,
+    "max_days_old": 14,
+    "max_calls_per_source": 100,
+    "max_emails_per_run": 50
   }
 }

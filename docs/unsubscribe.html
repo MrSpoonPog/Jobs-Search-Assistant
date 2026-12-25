@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.supabase.co; img-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unsubscribe - Low Noise</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#121815">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <noscript><link rel="stylesheet" href="noscript.css"></noscript>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="./"><span class="pill" aria-hidden="true"></span><span data-brand>Low Noise</span></a>
+      <nav aria-label="Page"><a href="privacy.html">Privacy</a></nav>
+    </header>
+    <main class="page">
+      <div id="ask">
+        <h1>Leaving?</h1>
+        <p>This <strong>stops all emails</strong> and <strong>deletes your details</strong>. You can sign up again at any time.</p>
+        <noscript><p class="notice warn show">This page needs JavaScript. Allow JavaScript in your browser. Then open the unsubscribe link again.</p></noscript>
+        <button class="btn js-only" id="go" type="button">Unsubscribe and delete my details</button>
+        <div class="notice error" id="error" role="alert"></div>
+        <p class="fine space-24">Want different job ads instead? Send the <a href="./">form</a> again with the same email address.</p>
+        <p class="fine">Send all your settings again, not only the changes. Your new settings replace all your earlier settings. They start after you confirm. Until then, your current settings stay.</p>
+      </div>
+      <div id="ok" hidden>
+        <h1 id="ok-title">Unsubscribed</h1>
+        <p id="ok-text">I deleted your details from my database. You will get no more emails. Good luck with the search.</p>
+      </div>
+      <div id="cut" hidden>
+        <h1>This link is not complete</h1>
+        <p>Part of the link is missing, so I cannot find your details. Open the unsubscribe link in your latest job email again. Every job email has it. If your email app breaks the link, copy all of it into your browser.</p>
+      </div>
+      <div id="bad" hidden>
+        <h1>Nothing to delete</h1>
+        <p>I could not find any details for this link. It is possible that you unsubscribed before.</p>
+        <p>Do you still get job emails? Then use the unsubscribe link in your latest job email.</p>
+      </div>
+    </main>
+    <footer>
+      <span data-brand>Low Noise</span> · <a href="./">Home</a> · <a href="tips.html">Tips</a> · <a href="privacy.html">Privacy</a>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+  <script src="unsubscribe.js" defer></script>
+</body>
+</html>
