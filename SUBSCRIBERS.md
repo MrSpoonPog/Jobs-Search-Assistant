@@ -653,7 +653,9 @@ Compare them from day to day: a big change shows where to look.
   the run stopped first.
 - `board errors`: answers from a job board that were not job ads, such as
   `reed 503 x4` (Reed was down 4 times) or `adzuna 401 x1` (Adzuna refused
-  the key). `none` on a normal day.
+  the key). `nhs slow x1`: NHS Jobs answered slowly 3 times in a row, so
+  the run stopped it (`schools` is Teaching Vacancies, `postcodes` is
+  postcodes.io). `none` on a normal day.
 - `people with no job email for 14+ days`: people who confirmed 14 or
   more days ago and got no job email in the last 14 days, this run
   included. If it grows, their searches may be too narrow, or a rule
@@ -698,7 +700,7 @@ digests**.
 | `Supabase GET subscribers -> 401` at the end | Wrong `SUPABASE_SERVICE_KEY` | Copy the **secret** key again into the secret |
 | `SUPABASE_URL and SUPABASE_SERVICE_KEY must be set` | A secret is missing, or its name is not correct | Add it as in step 5. Type the name exactly as in the table there |
 | `ConnectionError`, or `Supabase ... -> 5xx` | Supabase did not answer | Open the project in Supabase and check that it runs. If it happens once, the next run tries again |
-| `the main job boards failed`, often with `Adzuna and Reed failed` above it | Both main boards failed, so the run stopped early | Read the `!` lines above. A `401` or `403` is a key problem. A `429` is the board's own limit: lower `max_calls_per_source` in `config.json`, but not below 50. "did not answer": nothing if it happens once |
+| `the main job boards failed`, often with `Adzuna and Reed failed` above it | Both main boards failed, so the run stopped early | Read the `!` lines above. A `401` or `403` is a key problem. A `429` is the board's own limit: lower `max_calls_per_source` in `config.json`, but not below 50. "did not answer" or "answered slowly": nothing if it happens once |
 | `Reed refused the key` or `Adzuna refused the key` | That key is wrong or ended | Check the key on the board's developer page |
 | `no history saved` | Emails went, but Supabase did not save them, so the same ads go again | See the `42501` fix in step 7 |
 | `no email sent` and `no job board answered` | Every board was down | Nothing if it happens once. If it repeats, check the keys |
@@ -733,8 +735,8 @@ at the `quality:` lines now and then to see these.
   apprenticeship 1 to 3 calls for each place. postcodes.io gets 1 call for
   each place and 1 call for each 100 new job postcodes. None of them states
   a limit. `max_calls_per_source` caps each of them (postcodes.io: 5 times
-  it). If postcodes.io stops, the people checked after that get only Reed
-  and Adzuna job ads.
+  it). If postcodes.io stops, the run cannot find new places. Then a
+  person whose place is new in the run gets only Reed and Adzuna job ads.
 - **If Reed and Adzuna stop.** When both have used `max_calls_per_source`,
   the run stops, as before, so the people not checked go first on the next
   run. It does not go on with only NHS and school jobs. With no Reed or
@@ -745,6 +747,11 @@ at the `quality:` lines now and then to see these.
   After 3 slow answers in a row, the run does not ask that board again, and
   the log says `answered slowly 3 times in a row`. A main board that is the
   last one left stays on, so a slow board alone does not make the run red.
+  But if the other main board then stops because of an error, the run is
+  red (`the main job boards failed`). The run still uses the answers that
+  the slow board gave before it stopped. A stopped board counts as a board
+  that used all its calls: the `API calls` count in the `sent ...` line shows
+  the cap, not the calls that it made.
   The Teaching Vacancies list stops after 4 minutes (on a normal day it takes
   1 to 2), and the run uses the newest school ads that it read. The log then
   says `Teaching Vacancies: ... pages took 4 minutes`. Nothing to do if it
