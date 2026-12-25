@@ -43,7 +43,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
 from html import escape, unescape
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 from zoneinfo import ZoneInfo
 
 import requests
@@ -2623,31 +2623,40 @@ def tips_page(path):
     """docs/tips.html: every tip that can go out today, by kind of job.
     Made from docs/tips.json, so the page and the emails say the same."""
     tips = load_tips(TIPS_FILE)
-    groups = [("all", "Any job")] + [("students", "Students and graduates")] + list(FIELD_NAME.items())
+    # "Apprenticeships" is a page-only group: the tips with "apprentice" in
+    # the title, so a person who wants one finds them all in 1 place.
+    groups = ([("all", "Any job"), ("students", "Students and graduates"), ("apprenticeships", "Apprenticeships")]
+              + list(FIELD_NAME.items()))
     newest = max((_tip_date(t["checked"]) for t in tips), default=None)
     out = [PAGE_HEAD,
            "        <h1>Tips for your next job</h1>\n",
            "        <p>Free courses, work experience, paid training jobs, grants and exam discounts, "
            "on the providers' own pages. The job email can add 1 tip a week for the job that you want. "
-           "A tip can be in more than 1 group.</p>\n",
-           f"        <p>I checked each tip on the date that it shows{f' (the newest on {newest.day} {newest:%B %Y})' if newest else ''}. "
-           "Offers can change, so read the page first. I get nothing for these links, "
-           "and I do not work with these providers.</p>\n"]
-    shown = [(k, name.capitalize() if k not in ("hr", "it_support") else name, [t for t in tips if k in t["fields"]])
+           "A tip can be in more than 1 group.</p>\n"]
+    shown = [(k, name.capitalize() if k not in ("hr", "it_support") else name,
+              [t for t in tips if k in t["fields"] or k == "apprenticeships" and "apprentice" in t["title"].lower()])
              for k, name in groups]
     shown = [g for g in shown if g[2]]
-    out.append('        <nav aria-label="Kinds of job"><ul class="jump">'
+    # The list of kinds comes before the long note, so it is on the first screen of a phone.
+    out.append('        <nav id="kinds" aria-labelledby="kinds-label"><p id="kinds-label" class="label">Go to your kind of job</p>'
+               '<ul class="jump">'
                + "".join(f'<li><a href="#{k}">{escape(n)}</a></li>' for k, n, _ in shown) + "</ul></nav>\n")
+    out.append(f"        <p>I checked each tip on the date that it shows{f' (the newest on {newest.day} {newest:%B %Y})' if newest else ''}. "
+               "Offers can change, so read the page first. I get nothing for these links, "
+               "and I do not work with these providers.</p>\n")
     for k, name, items in shown:
         out.append(f'        <h2 id="{k}">{escape(name)}</h2>\n        <ul class="tip-list">\n')
         for t in items:
             ends = t.get("ends") or ""
             ends = f" Ends {_tip_date(ends).day} {_tip_date(ends):%B %Y}." if _tip_date(ends) else ""
+            # The site that the link opens ("on gov.uk"), and a label on the
+            # "who" line, so the 2 parts of the grey line are clear.
+            host = (urlparse(t["url"]).hostname or "").removeprefix("www.")
             out.append(f'          <li><a href="{escape(t["url"], quote=True)}">{escape(t["title"])}</a>'
-                       f'<span class="tip-meta"> · {escape(t["cost"])} · {escape(t["who"])}</span>'
+                       f'<span class="tip-meta"> on {escape(host)} · {escape(t["cost"])} · For: {escape(t["who"])}</span>'
                        f'<br>{escape(t["what"])}'
                        f'<br><span class="tip-meta">Checked on {tip_checked(t)}.{ends}</span></li>\n')
-        out.append("        </ul>\n")
+        out.append('        </ul>\n        <p class="back"><a href="#kinds">Back to the kinds of job</a></p>\n')
     out.append(PAGE_FOOT)
     with open(path, "w", encoding="utf-8") as f:
         f.write("".join(out))
