@@ -321,8 +321,11 @@ def want_core(w, place=""):
 
 # Words that people type in Where but that are not places. A job board reads
 # them as a place name and finds nothing, or ignores them.
-REMOTE_PLACE = re.compile(r"(?:fully |100% )?(?:remote(?:ly)?|wfh|work(?:ing)? from home|home[ -]?based)"
-                          r"(?: only| working| work| jobs?)?", re.I)
+REMOTE_PLACE = re.compile(r"(?:or )?(?:uk |u\.k\.? )?(?:fully |100% )?(?:remote(?:ly)?|wfh|work(?:ing)? from home|home[ -]?based"
+                          r"|home ?working)(?: only| working| work| jobs?)?"
+                          r"(?:[ -]+(?:(?:in|within|across) )?(?:the )?(?:uk|u\.k\.?|united kingdom)(?: only)?)?", re.I)
+# "Leeds (hybrid)": a work mode, not a place. Hybrid jobs near Leeds come from the place search.
+HYBRID_PLACE = re.compile(r"hybrid(?: working| work| only| jobs?)?", re.I)
 ALL_UK = re.compile(r"(?:the )?(?:uk|u\.k\.?|united kingdom|great britain|britain|anywhere|everywhere|any|all"
                     r"|nationwide|uk[ -]?wide|(?:anywhere in|all of) (?:the )?uk)", re.I)
 
@@ -341,7 +344,12 @@ def clean_place(loc):
     parts = [x for x in parts if x]
     places = [x for x in parts if not REMOTE_PLACE.fullmatch(x)]
     remote = len(places) < len(parts)
-    if remote:
+    mode = [x for x in places if HYBRID_PLACE.fullmatch(x)]
+    if mode and (remote or len(mode) < len(places)):
+        places = [x for x in places if x not in mode]
+    else:
+        mode = []                  # "hybrid" alone stays as typed: it is not "anywhere in the UK"
+    if remote or mode:
         loc = ", ".join(x for x in places if not ALL_UK.fullmatch(x))
     if ALL_UK.fullmatch(loc):
         loc = ""
@@ -1617,10 +1625,13 @@ def harmful(title, desc):
 # someone who asked for remote work only, and not when the office is outside
 # their place: the place search would have found it.
 OFFICE_DAYS = re.compile(
-    r"(?<!\w)(?:hybrid(?:\s*[:(]|\s+(?:working|role|basis|pattern|position)(?!\w))"
+    r"(?<!\w)(?:hybrid(?:\s*[:(]|\s+[-\u2013]\s|\s+(?:working|role|basis|pattern|position|opportunity)(?!\w))"
     r"|(?:\d|one|two|three|four) days? (?:a |per |each )?(?:week |month )?(?:in|at) (?:the|our|an?) "
     r"(?:[a-z]+ ){0,2}(?:office|site|hub|branch)(?!\w)"
-    r"|office[- ]based|office days?(?!\w)|commuting distance)")
+    r"|(?:\d|one|two|three|four) days? (?:a |per |each )?(?:week |month )?on[- ]?site(?!\w)"
+    r"|office[- ]based|office days?(?!\w)|commuting distance"
+    r"|regular (?:travel|visits?) to (?:our |the |an? )?(?:[a-z]+ ){0,3}(?:offices?|schools?|sites?|hub|branch(?:es)?)(?!\w)"
+    r"|(?:remote(?:ly)?|from home) and on[- ]?site|on[- ]?site and (?:remote(?:ly)?|from home))")
 FULLY_REMOTE = re.compile(r"(?<!\w)(?:fully remote|100% remote|remote[- ]first|remote only|entirely remote)(?!\w)")
 # Said so plainly, even in a "remote-first" ad: "on-site only, no remote
 # working is possible", "most work is on-site, with remote working one day
@@ -1634,7 +1645,8 @@ MUST_OFFICE = re.compile(
     r"|(?:remote working|working from home|work from home|wfh|home working) (?:is )?(?:only )?(?:for )?(?:one|1) day"
     r" (?:a|per) week"
     r"|(?:must|will need to|need to|required to|expected to|have to) (?:come|attend|be|work)(?: in| into| to| at| from)?"
-    r" (?:our|the|an?) (?:[a-z]+ ){0,2}office)(?!\w)")
+    r" (?:our|the|an?) (?:[a-z]+ ){0,2}office"
+    r"|(?:regular|daily|weekly) presence (?:in|at|on) (?:the |our |an? )?(?:[a-z]+ ){0,2}(?:school|office|site|campus)s?)(?!\w)")
 NOT_HERE = re.compile(r"(?:(?<!\w)(?:not|no|never|without)|n't)(?: \w+){0,3} $")
 
 
@@ -1644,7 +1656,9 @@ def needs_office(title, desc):
         return True
     if FULLY_REMOTE.search(f"{title} {desc}"):
         return False
-    return bool(re.search(r"(?<!\w)hybrid(?!\w)", title) or OFFICE_DAYS.search(desc))
+    # Not after "no" or "not", as above: "no office days", "no regular travel to our offices".
+    return bool(re.search(r"(?<!\w)hybrid(?!\w)", title)
+                or any(not NOT_HERE.search(desc[max(0, m.start() - 30):m.start()]) for m in OFFICE_DAYS.finditer(desc)))
 
 
 def in_place(job, prefs):
@@ -2330,7 +2344,10 @@ def reasons(job):
     """The short line under each job: why it fits, the pay and the job type.
     The job type comes after the pay, or where the pay would be:
     "title match · junior · £24,000 · full-time, permanent · mentions SQL"."""
-    why = [w for w in job["why"] if w != "new"][:4]
+    why = [w for w in job["why"] if w not in ("new", "remote")]
+    # "remote" always shows: it came 5th after title, level, pay and skills,
+    # and the cut to 4 took it away from the best remote ads.
+    why = why[:3] + ["remote"] if "remote" in job["why"] else why[:4]
     if kind := job_type(job):
         pay = [i + 1 for i, w in enumerate(why) if w.startswith("£") or w == job.get("pay_text")]
         rest = [i for i, w in enumerate(why) if w.startswith("mentions ") or w == "remote"]

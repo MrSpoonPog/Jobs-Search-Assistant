@@ -391,6 +391,10 @@ or marks) is not searched, and the sign-up page asks for a job.
 
 If they type "Remote" or "work from home" in Where, only remote job ads are
 searched, on Reed and Adzuna only; "UK" or "anywhere" means all of the UK.
+"Remote UK", "UK remote", "Remote - UK", "Remote in the UK" and "home
+working" also mean remote only; "Leeds (or remote)" means Leeds or remote.
+"Hybrid" next to a place is a work mode, not a place: "Leeds (hybrid)" is
+Leeds, and hybrid ads near Leeds come from that search.
 People who search for the same thing in the same place, with the same
 distance, share one search. Each job then gets a score out of 100:
 
@@ -500,7 +504,10 @@ These remove a job:
   the job needs the office: "on-site only, no remote working is possible",
   "remote working one day a week", "you must come to our London office
   every Tuesday". "You won't be required to come to the office" does not
-  count.
+  count. Also counted: "Hybrid - home-based", "a hybrid opportunity", "3
+  days a week on site", "regular travel to our schools", "both remotely and
+  on-site" and "a regular presence in school", but not after "no" or "not"
+  ("no office days").
 - An advert older than `max_days_old`, or with a closing date that has
   passed.
 - An unpaid NHS post (a voluntary or honorary contract).
