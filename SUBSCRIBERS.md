@@ -177,7 +177,7 @@ all 5 the same way.
 | `max_jobs_per_email` | Most jobs in one email (12) |
 | `min_score` | Lowest score that gets sent (35 of 100) |
 | `max_days_old` | Ignore adverts older than this, on all boards (14). Reed, NHS Jobs, Teaching Vacancies and Find an apprenticeship also ignore adverts with no date |
-| `max_calls_per_source` | Most calls to each service in one run (100 each): Reed, Adzuna, NHS Jobs, Teaching Vacancies pages and Find an apprenticeship. postcodes.io gets 5 times this (500) |
+| `max_calls_per_source` | Most calls to each service in one run (100 each): Reed, Adzuna, NHS Jobs, Teaching Vacancies pages and Find an apprenticeship. postcodes.io gets 5 times this (500). Do not set it below 50: 14 days of school ads take about 45 pages, and a busy NHS Jobs search can take 2 calls |
 | `max_emails_per_run` | Most job emails in 20 hours (50), for all runs together, so 50 of Resend's 100 a day stay for confirmation emails. A second run in those 20 hours sends only what is left |
 | `max_run_minutes` | (optional) The run stops by itself after this many minutes (22), before GitHub's 30-minute limit. The people not checked go first on the next run |
 
@@ -698,7 +698,7 @@ digests**.
 | `Supabase GET subscribers -> 401` at the end | Wrong `SUPABASE_SERVICE_KEY` | Copy the **secret** key again into the secret |
 | `SUPABASE_URL and SUPABASE_SERVICE_KEY must be set` | A secret is missing, or its name is not correct | Add it as in step 5. Type the name exactly as in the table there |
 | `ConnectionError`, or `Supabase ... -> 5xx` | Supabase did not answer | Open the project in Supabase and check that it runs. If it happens once, the next run tries again |
-| `the main job boards failed`, often with `Adzuna and Reed failed` above it | Both main boards failed, so the run stopped early | Read the `!` lines above. A `401` or `403` is a key problem. A `429` is the board's own limit: lower `max_calls_per_source` in `config.json`. "did not answer": nothing if it happens once |
+| `the main job boards failed`, often with `Adzuna and Reed failed` above it | Both main boards failed, so the run stopped early | Read the `!` lines above. A `401` or `403` is a key problem. A `429` is the board's own limit: lower `max_calls_per_source` in `config.json`, but not below 50. "did not answer": nothing if it happens once |
 | `Reed refused the key` or `Adzuna refused the key` | That key is wrong or ended | Check the key on the board's developer page |
 | `no history saved` | Emails went, but Supabase did not save them, so the same ads go again | See the `42501` fix in step 7 |
 | `no email sent` and `no job board answered` | Every board was down | Nothing if it happens once. If it repeats, check the keys |

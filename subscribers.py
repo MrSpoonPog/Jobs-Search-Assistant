@@ -736,20 +736,16 @@ class Searcher:
             if not spot or spot["country"] not in NHS_COUNTRY or not spot["code"]:
                 return None
             params.update({"location": spot["code"], "distance": radius, "countryCode": NHS_COUNTRY[spot["country"]]})
-        self.calls["nhs"] += 1
-        r = base.get(NHS_URL, params=params)
-        time.sleep(1)
-        if r is None or r.status_code in (401, 403, 429):
-            self.stop("nhs", "no answer" if r is None else r.status_code)
-            print(f"  ! NHS Jobs {'did not answer' if r is None else r.status_code} - not used for the rest of this run")
-        if not r or r.status_code != 200 or b"<!ENTITY" in r.content:
+        rows = self._nhs_page(params)
+        if rows is None:
             return None
-        try:
-            root = ET.fromstring(r.content)
-        except ET.ParseError:
-            return None
+        # 100 ads to a page, newest first. A full page 1 can leave out ads from
+        # this week ("nurse" near London: 159 ads in 14 days, page 1 went back
+        # 8 days), so read page 2 then. No more: 12 ads go in an email.
+        if len(rows) >= params["limit"] and self.calls["nhs"] < self.limit:
+            rows += self._nhs_page({**params, "page": 2}) or []
         out = []
-        for v in root.iter("vacancyDetails"):
+        for v in rows:
             kind = norm(v.findtext("type") or "").strip()
             ends = closing(v.findtext("closeDate"))
             posted = parse_date((v.findtext("postDate") or "")[:19])
@@ -781,15 +777,32 @@ class Searcher:
                    or any(miles(here, self.points[p]) <= radius for p in j["postcodes"] if self.points.get(p))]
         return out
 
+    def _nhs_page(self, params):
+        """One page of NHS Jobs ads (XML elements), or None if it failed."""
+        self.calls["nhs"] += 1
+        r = base.get(NHS_URL, params=params)
+        time.sleep(1)
+        if r is None or r.status_code in (401, 403, 429):
+            self.stop("nhs", "no answer" if r is None else r.status_code)
+            print(f"  ! NHS Jobs {'did not answer' if r is None else r.status_code} - not used for the rest of this run")
+        if not r or r.status_code != 200 or b"<!ENTITY" in r.content:
+            return None
+        try:
+            return list(ET.fromstring(r.content).iter("vacancyDetails"))
+        except ET.ParseError:
+            return None
+
     # -- Teaching Vacancies -------------------------------------------------
 
     def _school_list(self):
         """Every school ad from the last max_days days. Pages come newest
-        first, so stop at the first page that goes back further than that."""
+        first, so stop at the first page that goes back further than that.
+        "Further" is the test of _school_ad: an ad has only a date, so on
+        25 Dec all of 11 Dec is 14 days old. With "older than 14 days to the
+        minute", the list stopped at the first ad from 11 Dec (page 39 of 44)."""
         if self.schools is not None:
             return self.schools or None
         out, ok, page = [], False, 1
-        cut = NOW - timedelta(days=self.max_days)
         while self.calls["schools"] < self.limit:
             self.calls["schools"] += 1
             r = base.get(SCHOOLS_URL, params={"page": page})
@@ -804,7 +817,7 @@ class Searcher:
             rows = [x for x in data.get("data") or [] if isinstance(x, dict)]
             out += [j for j in map(self._school_ad, rows) if j]
             dates = [d for d in (parse_date(x.get("datePosted")) for x in rows) if d]
-            if not rows or not (data.get("links") or {}).get("next") or (dates and min(dates) < cut):
+            if not rows or not (data.get("links") or {}).get("next") or (dates and (NOW - min(dates)).days > self.max_days):
                 break
             page += 1
             time.sleep(0.5)
