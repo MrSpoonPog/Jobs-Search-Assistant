@@ -217,7 +217,7 @@
    ],
    "title": "Find an apprenticeship",
    "cost": "Paid job with study",
-   "who": "Age 16 or over in England, not in education (full or part-time)",
+   "who": "Age 16 or over in England, not in education (full or part-time) when you start",
    "what": "An apprenticeship is a paid job with study. You can start one even if you already have a degree.",
    "url": "https://www.gov.uk/apply-apprenticeship",
    "nations": [
@@ -272,8 +272,7 @@
    "check": "opened",
    "situations": [
     "between",
-    "career_change",
-    "other"
+    "career_change"
    ]
   },
   {
@@ -446,8 +445,7 @@
    "check": "opened",
    "situations": [
     "between",
-    "career_change",
-    "other"
+    "career_change"
    ]
   },
   {
@@ -472,8 +470,7 @@
     "student",
     "graduate",
     "between",
-    "career_change",
-    "other"
+    "career_change"
    ]
   },
   {
@@ -660,7 +657,8 @@
    "check": "opened",
    "situations": [
     "student"
-   ]
+   ],
+   "only_for_doctors_dentists": true
   },
   {
    "id": "gors-data-science-apprenticeship",

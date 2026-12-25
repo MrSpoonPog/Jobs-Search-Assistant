@@ -2199,6 +2199,17 @@ TEACHER_RX = re.compile(r"(?<![a-z0-9])(?:(?:head|school)?teach(?:er|ers|ing)?|l
 # A qualified teacher, for tips with "only_for_teachers" (extra pay and
 # qualifications for teachers). Not "teaching assistant" or "tutor".
 TEACHER_ONLY_RX = re.compile(r"(?<![a-z0-9])(?:(?:head|school)?teachers?|lecturers?|senco)(?![a-z0-9])")
+# A doctor or dentist, for tips with "only_for_doctors_dentists" (the NHS
+# Bursary is for medical and dental students; nursing and most other health
+# students have the NHS Learning Support Fund). Not "GP receptionist",
+# "doctor's surgery", "physician associate", "dental nurse" or "vet surgeon".
+DOCTOR_ONLY_RX = re.compile(
+    r"(?<![a-z0-9])(?<!vet )(?<!veterinary )(?<!tree )"
+    r"(?:doctors?|dentists?|gps?|physicians?|surgeons?|(?:medical|dental) students?)"
+    r"(?!'?s? (?:receptionist|surgery|secretary|admin\w*|practice|associate|assistant|nurse|clerk|coordinator|manager))"
+    r"(?![a-z0-9])")
+# The optional "only_for_..." tip fields, and the wanted job that each needs.
+ONLY_FOR = {"only_for_teachers": TEACHER_ONLY_RX, "only_for_doctors_dentists": DOCTOR_ONLY_RX}
 # A wanted job that is an internship or a student placement gets tips for
 # students too. Not "graduate scheme": tips such as GitHub's student pack
 # need a current student.
@@ -2259,8 +2270,9 @@ def tip_problem(t):
         return "an unknown situation"
     if t.get("levels") and not (isinstance(t["levels"], list) and set(t["levels"]) <= set(LEVEL_WORDS) | {"any"}):
         return "an unknown level"
-    if "only_for_teachers" in t and not isinstance(t["only_for_teachers"], bool):
-        return "only_for_teachers is not true or false"
+    for k in ONLY_FOR:
+        if k in t and not isinstance(t[k], bool):
+            return f"{k} is not true or false"
     if len(str(t["what"]).split()) > 25 or "!" in str(t["what"]) + str(t["title"]):
         return "the text is too long or has '!'"
     checked = _tip_date(t["checked"])
@@ -2317,14 +2329,15 @@ def pick_tip(sub, prefs, country="", tips=None):
         return "uk" in t["nations"] or nation in t["nations"] or (not nation and "england" in t["nations"])
 
     def fits(t):
-        # "situations", "levels" and "only_for_teachers" (all optional) keep
-        # a tip for the people that it is for: a student grant for students,
-        # an apprenticeship not for a person who wants senior jobs, extra pay
-        # for teachers not for a teaching assistant.
+        # "situations", "levels" and the "only_for_..." fields (all optional)
+        # keep a tip for the people that it is for: a student grant for
+        # students, an apprenticeship not for a person who wants senior jobs,
+        # extra pay for teachers not for a teaching assistant, the medical and
+        # dental bursary not for a student nurse.
         return (here(t) and (not t.get("situations") or prefs["situation"] in t["situations"])
                 and (not t.get("levels") or prefs["level"] in t["levels"])
-                and (not t.get("only_for_teachers")
-                     or any(TEACHER_ONLY_RX.search(joined(norm(w))) for w in prefs["wants"])))
+                and all(not t.get(k) or any(rx.search(joined(norm(w))) for w in prefs["wants"])
+                        for k, rx in ONLY_FOR.items()))
 
     # Tips for the person's kinds of job come first. 1 place in the turn is
     # for a tip for any job, and that place has a different one each time.

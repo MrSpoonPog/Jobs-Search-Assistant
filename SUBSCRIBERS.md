@@ -865,7 +865,10 @@ them. Every 3 months or so:
    chose one of these levels: `any`, `intern`, `entry`, `junior`, `mid`,
    `senior` (the apprenticeships do not go to people who want mid or senior
    jobs). `"only_for_teachers": true` (optional) sends it only to people
-   who want a teacher or lecturer job, not a teaching assistant. `ends` is
+   who want a teacher or lecturer job, not a teaching assistant.
+   `"only_for_doctors_dentists": true` (optional) sends it only to people
+   who want a doctor or dentist job, not a nurse or a GP receptionist (the
+   NHS Bursary is for medical and dental students). `ends` is
    `YYYY-MM-DD` (the tip goes out until that day) or `no end date shown`.
    `check` is `opened`, `opened (official source files)` or `search` (only
    a note for you: the code does not read it). Every other field must be
