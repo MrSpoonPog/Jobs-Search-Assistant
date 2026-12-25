@@ -374,3 +374,8 @@ p, li { text-wrap: pretty; }           /* no single word alone on the last line 
 
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend { padding: 0; }
+
+/* confirm.html: the settings that the link applies, shown before Confirm. */
+#what { margin: 0 0 16px; }
+#what dt { font-weight: 600; color: var(--strong); }
+#what dd { margin: 0 0 8px; overflow-wrap: anywhere; }

@@ -268,9 +268,12 @@ select id, status_code, content from net._http_response order by id desc limit 1
 A `403` or `422` from Resend usually means the domain is not verified yet or
 `email_from` does not use that domain. After you fix it, wait 10 minutes,
 then sign up again. One inbox gets at most 1 confirmation email every 10
-minutes and 3 in 24 hours. Emails that failed count too. Addresses that go
-to the same inbox count together: `you+test@gmail.com` and
-`y.ou@gmail.com` count as `you@gmail.com`. If you already signed up 3 times
+minutes and 3 in 24 hours; the count starts again after 24 hours with no
+confirmation email. Emails that failed count too. Addresses that go to the
+same inbox count together: `you+test@gmail.com` and `y.ou@gmail.com` count
+as `you@gmail.com`. They are also the same sign-up: a form sent with
+`y.ou@gmail.com` changes the settings of `you@gmail.com`, and the
+confirmation email goes to `you@gmail.com`. If you already signed up 3 times
 in the last 24 hours, run this first, with your own address. It keeps your
 settings:
 
@@ -761,7 +764,11 @@ at the `quality:` lines now and then to see these.
   project**. Your data is kept, but do it soon: Supabase keeps a paused free
   project for a limited time only. Then turn the GitHub workflow on again.
 - **Spam protection.** The form has a hidden field for bots. One address gets
-  at most 1 confirmation email every 10 minutes and 3 in 24 hours. The whole
+  at most 1 confirmation email every 10 minutes and 3 in 24 hours (the
+  count starts again after 24 hours with no confirmation email). Before the
+  person presses Confirm, confirm.html shows the settings that the link
+  applies (`confirm_preview()`, read only), so a person can see when someone
+  else sent the form with their address. The whole
   site sends at most 20 confirmation emails an hour and 50 a day. Change the
   caps with `confirm_emails_per_hour` and `confirm_emails_per_day` in
   `private.settings`: in a new SQL query, run

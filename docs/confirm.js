@@ -15,6 +15,25 @@
 
   // Nothing happens until the person presses the button.
   let busy = false, lost = false;
+  const OFTEN = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" };
+
+  // Show the settings that the link applies before the person presses
+  // Confirm: a stranger can send the form with someone else's address.
+  // Read only, so a link scanner that opens the page changes nothing.
+  if (JSA.configured) JSA.rpc("confirm_preview", { p_token: t }).then((r) => {
+    if (busy || document.getElementById("ask").hidden) return;   // the person pressed Confirm first
+    if (!r.ok) return show("bad");
+    const place = r.location ? r.location + (r.remote ? " or remote" : "") : (r.remote ? "Remote" : "");
+    const dl = document.getElementById("what");
+    [["Jobs", r.wants], ["Place", place], ["How often", OFTEN[r.frequency]], ["First name", r.first_name]].forEach(([k, v]) => {
+      if (!v) return;
+      const dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = k;
+      dd.textContent = v;   // text, never HTML: a stranger can type anything in the form
+      dl.append(dt, dd);
+    });
+    document.getElementById("what-p").hidden = false;
+  }).catch(() => {});   // no list, but the button still works
   async function confirm(e) {
     if (busy) return;
     busy = true;
@@ -47,7 +66,7 @@
           "It is possible that your earlier try worked: the link works only once. If you get job emails, you are signed up. If not, send the form again to get a new link.";
         return show("bad");
       }
-      const often = { daily: "every weekday", twice_weekly: "on Mondays and Thursdays", weekly: "on Mondays" }[res.frequency];
+      const often = OFTEN[res.frequency];
       if (res.first_name) document.getElementById("ok-title").textContent = "Confirmed. Thank you, " + res.first_name;
       if (often) document.getElementById("ok-text").textContent =
         "I check for new job ads " + often + ", early in the morning (UK time). If you are new, I also check at my next run. I email you only when I find new job ads.";

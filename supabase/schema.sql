@@ -7,7 +7,7 @@
 --
 -- How it fits together:
 --   * The sign-up page (docs/index.html) calls public.subscribe() with the
---     public "anon" key. That key can call 3 functions and nothing else.
+--     public "anon" key. That key can call 4 functions and nothing else.
 --   * subscribe() saves the details as PENDING and sends a confirmation email
 --     through Resend (pg_net does the HTTP call from inside the database).
 --   * The link in that email opens docs/confirm.html. When the person presses
@@ -199,7 +199,7 @@ declare
   v_head  text := case when p_is_update then 'Confirm your new settings' else 'Confirm your email address' end;
   -- "the link below" is true in both parts: a button in HTML, a link in text.
   v_line  text := case when p_is_update
-                       then 'Someone asked to change the settings for your job emails. If this was you, open the link below. Then press Confirm on that page to apply the new settings.'
+                       then 'Someone asked to change the settings for your job emails. If this was you, open the link below. That page shows the new settings. If they are correct, press Confirm to apply them.'
                        else 'Open the link below. Then press Confirm on that page. After that, I search for new job ads the next time my daily search runs, early in the morning (UK time). Then I search on the days that you chose. I email you only when I find new job ads that fit your settings.' end;
   -- The button only opens the page; the person confirms there.
   v_btn   text := 'Open the confirmation page';
@@ -352,15 +352,24 @@ begin
   -- so nobody can use this form to fill someone else's inbox. All the
   -- addresses of one inbox count together. Say "ok" so the form tells a
   -- stranger nothing about which addresses are signed up.
-  select * into v_row from public.subscribers where email = v_email for update;
-  v_count := case when v_row.confirm_window > now() - interval '24 hours'
+  -- The same inbox with another spelling ("s.am@gmail.com", "sam+jobs@gmail.com")
+  -- changes the same row, not a second subscription. The email goes to the
+  -- address in the row, so only that address can confirm the change.
+  select * into v_row from public.subscribers
+   where private.mailbox(email) = private.mailbox(v_email)
+   order by (status = 'active') desc, created_at
+   limit 1
+   for update;
+  -- The count starts again only after 24 hours with no link. (A count that
+  -- started again 24 hours after the FIRST link let 5 links through in 41 minutes.)
+  v_count := case when v_row.confirm_sent_at > now() - interval '24 hours'
                   then v_row.confirm_count else 0 end;
   if exists (select 1 from public.subscribers s
               where private.mailbox(s.email) = private.mailbox(v_email)
                 and s.confirm_sent_at > now() - interval '10 minutes')
      or (select coalesce(sum(s.confirm_count), 0) from public.subscribers s
           where private.mailbox(s.email) = private.mailbox(v_email)
-            and s.confirm_window > now() - interval '24 hours') >= 3 then
+            and s.confirm_sent_at > now() - interval '24 hours') >= 3 then
     return jsonb_build_object('ok', true);
   end if;
 
@@ -373,7 +382,7 @@ begin
            confirm_window  = case when v_count = 0 then now() else confirm_window end
      where id = v_row.id;
 
-    perform private.send_confirm_email(v_email, v_token, v_row.status = 'active');
+    perform private.send_confirm_email(v_row.email, v_token, v_row.status = 'active');
   else
     insert into public.subscribers (email, pending_prefs, confirm_token, confirm_sent_at,
                                     confirm_count, confirm_window)
@@ -421,6 +430,34 @@ end;
 $$;
 
 
+-- What a confirmation link will apply, so confirm.html can show it BEFORE the
+-- person presses Confirm. A stranger can send the form with someone else's
+-- address: the person must see that the settings are not theirs. Read only,
+-- so a link scanner that opens the page changes nothing.
+create or replace function public.confirm_preview(p_token uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select jsonb_build_object(
+              'ok',         true,
+              'update',     s.status = 'active',
+              'first_name', left(x.p ->> 'first_name', 40),
+              'wants',      left(x.p ->> 'wants', 200),
+              'location',   left(x.p ->> 'location', 60),
+              'remote',     coalesce(x.p ->> 'remote', '') = 'true',
+              'frequency',  left(x.p ->> 'frequency', 20))
+       from public.subscribers s
+       cross join lateral (select coalesce(s.pending_prefs, s.prefs) as p) x
+      where s.confirm_token = p_token
+        and s.confirm_sent_at > now() - interval '7 days'),
+    jsonb_build_object('ok', false))
+$$;
+
+
 -- Unsubscribing deletes the person completely (sent_jobs goes with it).
 create or replace function public.unsubscribe(p_token uuid)
 returns jsonb
@@ -437,9 +474,11 @@ $$;
 
 revoke all on function public.subscribe(text, jsonb, text)  from public;
 revoke all on function public.confirm_subscription(uuid)    from public;
+revoke all on function public.confirm_preview(uuid)         from public;
 revoke all on function public.unsubscribe(uuid)             from public;
 grant execute on function public.subscribe(text, jsonb, text) to anon, authenticated;
 grant execute on function public.confirm_subscription(uuid)   to anon, authenticated;
+grant execute on function public.confirm_preview(uuid)        to anon, authenticated;
 grant execute on function public.unsubscribe(uuid)            to anon, authenticated;
 
 

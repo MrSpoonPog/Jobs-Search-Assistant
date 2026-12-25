@@ -3,8 +3,8 @@
 // preview mode and sends nothing.
 //
 // The anon / publishable key is SAFE to put here. The database only lets it
-// call subscribe, confirm and unsubscribe. NEVER put the service_role / secret
-// key in this file.
+// call subscribe, confirm_preview, confirm and unsubscribe. NEVER put the
+// service_role / secret key in this file.
 window.JSA_CONFIG = {
   brand: "Low Noise",
 

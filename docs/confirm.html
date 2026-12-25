@@ -27,6 +27,11 @@
       <div id="ask" class="js-only">
         <h1>One more step</h1>
         <p>Press the button to confirm your email address. If you sent new settings, the button applies them.</p>
+        <div id="what-p" hidden>
+          <p>When you press Confirm, I use these settings:</p>
+          <dl id="what"></dl>
+          <p>If these are not your settings, do not press Confirm. Then nothing changes.</p>
+        </div>
         <button class="btn" type="button" id="go">Confirm</button>
       </div>
       <div id="ok" hidden>
@@ -48,7 +53,9 @@
       </div>
       <div id="bad" hidden>
         <h1>That link did not work</h1>
-        <p>The link is more than 7 days old, you have already used it, or I sent you a newer link. If you already confirmed, you are signed up and you do not need to do anything. If not, send the form again to get a new link.</p>
+        <p>The link is more than 7 days old, you used it before, or I sent you a newer link.</p>
+        <p>Did you send the form again? Then open the link in the newest email from me. Only the newest link works.</p>
+        <p>Did you confirm before and not change your settings? Then you are signed up. You do not need to do anything. Did you unsubscribe? Then I deleted your details. To get job emails again, send the form again.</p>
         <a class="btn" href="./">Go to the form</a>
       </div>
       <div id="cut" hidden>
