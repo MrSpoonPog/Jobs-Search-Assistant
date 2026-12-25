@@ -1436,12 +1436,40 @@ CAPS_WORDS = {
     "hr": (re.compile(r"(?<![A-Za-z0-9])HR(?![A-Za-z0-9])|(?i:human resources)"),
            re.compile(r"(?<![A-Za-z0-9])(?:HR|Hr)(?![A-Za-z0-9])|(?i:human resources)")),
 }
+# Other short forms are everyday text too. "pa" is "per annum" ("£24,000 pa"),
+# "re" is in "we're" and "re-advertised", and "pa", "ta" and "pe" are the cut
+# end of a long ad text ("how these will be ta"). So "PA", "TA", "PE", "OT"
+# and "RE" (religious education) count in an ad text only in capitals, and not
+# after a sum ("£24,000 PA", "10 PAs": programmed activities). A title can
+# also have "Pa", "Ta", "Pe", "Ot" or "Re", but not "We're", "Re-advertised",
+# "Re Advert" or "RES".
+_NOT_SUM = r"(?<!\d)(?<!\d )(?<!\dk)(?<!\dk )"
+_NOT_RE = r"(?![A-Za-z0-9'\u2019:-])(?!\s*(?i:advert))"
+CAPS_WORDS.update({
+    "pa": (re.compile(rf"(?<![A-Za-z0-9]){_NOT_SUM}PAs?(?![A-Za-z0-9@])"),
+           re.compile(rf"(?<![A-Za-z0-9]){_NOT_SUM}(?:PA|Pa)s?(?![A-Za-z0-9@])")),
+    "ta": (re.compile(r"(?<![A-Za-z0-9])TAs?(?![A-Za-z0-9])"), re.compile(r"(?<![A-Za-z0-9])(?:TA|Ta)s?(?![A-Za-z0-9])")),
+    "pe": (re.compile(r"(?<![A-Za-z0-9])PE(?![A-Za-z0-9])"), re.compile(r"(?<![A-Za-z0-9])(?:PE|Pe)(?![A-Za-z0-9])")),
+    "ot": (re.compile(r"(?<![A-Za-z0-9])OTs?(?![A-Za-z0-9])"), re.compile(r"(?<![A-Za-z0-9])(?:OT|Ot)s?(?![A-Za-z0-9])")),
+    "re": (re.compile(rf"(?<![A-Za-z0-9'\u2019])RE{_NOT_RE}"), re.compile(rf"(?<![A-Za-z0-9'\u2019])(?:RE|Re){_NOT_RE}")),
+})
+# A wanted "GP" alone is a doctor's job, but in an ad text "GP" is mostly a
+# staff benefit ("24/7 online GP service") in ads for other jobs. So "GP"
+# alone counts only in a title. In a longer wanted job ("GP receptionist") GP
+# in the text is the place of work, so there it counts as before.
+ALONE_TITLE_ONLY = {"gp"}
+# "Our state-of-the-art labs" is not "art".
+NOT_PHRASE = {"art": re.compile(r"state[- ]of[- ]the[- ]art(?!\w)")}
 
 
 def _text_hit(word, text, raw, title=False, also=()):
     """_hit() for an ad text or title: text is norm(raw)."""
+    if not title and word in ALONE_TITLE_ONLY and also and all(w == word for w in also):
+        return False
     if word in CAPS_WORDS:
         return CAPS_WORDS[word][title].search(raw) is not None
+    if word in NOT_PHRASE:
+        text = NOT_PHRASE[word].sub(" ", text)
     return _hit(word, text, also)
 
 
